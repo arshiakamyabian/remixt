@@ -161,6 +161,36 @@ function LoudnessMeter({ result }: { result: MasterResult }) {
  */
 const useMastered = create<{ result: MasterResult | null; busy: string | null }>(() => ({ result: null, busy: null }));
 
+/**
+ * Masters the mix as it is now to `target`, as its own undo step, and shows
+ * the numbers on the Master card. Null if a mastering is already running;
+ * throws if the mix couldn't be rendered to measure it.
+ */
+export async function masterMixTo(target: LoudnessTarget): Promise<MasterResult | null> {
+  if (useMastered.getState().busy) return null;
+  keepWhatsPlaying();
+  useMastered.setState({ busy: target.id });
+  try {
+    const span = masterSpan();
+    const done = await masterToTarget(async (m) => {
+      const buffer = await renderMixdown({ span, master: m, tailSeconds: 0 });
+      return { channels: Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), rate: buffer.sampleRate };
+    }, target);
+    startNewStep();
+    useStudioStore.getState().setMaster(done.master);
+    useMastered.setState({ result: done });
+    return done;
+  } finally {
+    useMastered.setState({ busy: null });
+  }
+}
+
+/** The loudness target that suits these vibes: Loud for club and loud styles, else Streaming. */
+export function targetFor(vibes: Vibe[]): LoudnessTarget {
+  const pick = masterFor(vibes);
+  return LOUDNESS_TARGETS.find((t) => t.id === (pick === "club" || pick === "loud" ? "loud" : "streaming"))!;
+}
+
 export function MasterIt({ vibes }: { vibes: Vibe[] }) {
   const master = useStudioStore((s) => s.master);
   const current = masterPresetOf(master);
@@ -168,29 +198,15 @@ export function MasterIt({ vibes }: { vibes: Vibe[] }) {
   const loudPick = pick === "club" || pick === "loud";
   const busy = useMastered((s) => s.busy);
   const result = useMastered((s) => s.result);
-  const setBusy = (id: string | null) => useMastered.setState({ busy: id });
-  const setResult = (done: MasterResult | null) => useMastered.setState({ result: done });
   const [error, setError] = useState<string | null>(null);
 
   async function toTarget(target: LoudnessTarget) {
-    if (useMastered.getState().busy) return;
-    keepWhatsPlaying();
-    setBusy(target.id);
     setError(null);
     try {
-      const span = masterSpan();
-      const done = await masterToTarget(async (m) => {
-        const buffer = await renderMixdown({ span, master: m, tailSeconds: 0 });
-        return { channels: Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), rate: buffer.sampleRate };
-      }, target);
-      startNewStep();
-      useStudioStore.getState().setMaster(done.master);
-      setResult(done);
-      useStudioView.getState().notify(`Mastered to ${target.label}: ${done.after.lufs.toFixed(1)} LUFS on its loudest part — ⌘Z to undo`);
+      const done = await masterMixTo(target);
+      if (done) useStudioView.getState().notify(`Mastered to ${target.label}: ${done.after.lufs.toFixed(1)} LUFS on its loudest part — ⌘Z to undo`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't render the mix to measure it");
-    } finally {
-      setBusy(null);
     }
   }
 
@@ -261,7 +277,7 @@ export function MasterIt({ vibes }: { vibes: Vibe[] }) {
                   keepWhatsPlaying();
                   startNewStep();
                   useStudioStore.getState().setMaster({ gain: 0, ...(on ? MASTER_PRESETS[0].master : p.master) });
-                  setResult(null);
+                  useMastered.setState({ result: null });
                   useStudioView.getState().notify(on ? "Master off" : `Mastered: ${p.label} — ⌘Z to undo`);
                 }}
                 aria-pressed={on}

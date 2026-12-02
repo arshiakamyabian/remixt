@@ -40,7 +40,7 @@ export const COPRODUCER_TOOLS = [
   {
     name: "list_ideas",
     description:
-      "The ideas the Studio has worked out for this mix, with their ids. Kinds: auto (Make it sound good — fixes speed, timing, key, volume at once), sync (ways to lock vocal and beat together), fix (single Mix check fixes), full (whole-remix styles: radio, club, lo-fi, TikTok…), moment (drops, build-ups, stutters, vocal layers), idea (single arrangement, speed or sound changes).",
+      "The ideas the Studio has worked out for this mix, with their ids. Kinds: auto (Make it sound good — fixes speed, timing, key, volume at once; in the Studio its switch also turns on sound-pro, the measured Pro mix, and keeping it masters the song), sync (ways to lock vocal and beat together), fix (single Mix check fixes), full (whole-remix styles: radio, club, lo-fi, TikTok…), moment (drops, build-ups, stutters, vocal layers), idea (single arrangement, speed or sound changes).",
     input_schema: {
       type: "object",
       properties: {

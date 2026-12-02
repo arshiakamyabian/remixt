@@ -109,7 +109,8 @@ import MashupMap from "./ai/MashupMap";
 import NewSongMap, { forgetNewSongUndo } from "./ai/NewSongMap";
 import type { NsTweaks } from "@/lib/client/newSong";
 import { mashableSongs } from "@/lib/client/mashup";
-import { Engines, FineTune, MasterIt } from "./ai/extras";
+import { Engines, FineTune, MasterIt, masterMixTo, targetFor } from "./ai/extras";
+import { isMastered } from "./MasterPanel";
 import HarmonyCard from "./ai/HarmonyCard";
 import LineSync from "./ai/LineSync";
 import MixCheck, { type Best, type FixState } from "./ai/MixCheck";
@@ -1003,10 +1004,23 @@ export default function AiProducer() {
 
   function keep() {
     const kept = keepTrial();
-    if (kept.length) {
-      setKeptVibes(kept.flatMap((i) => i.vibes));
-      notify(`Kept “${kept.map((i) => i.title).join(" + ")}” — ⌘Z to undo`);
+    if (!kept.length) return;
+    const vibes = kept.flatMap((i) => i.vibes);
+    setKeptVibes(vibes);
+    const titles = kept.map((i) => i.title).join(" + ");
+    // Make it sound good finishes the job: the kept mix mastered to a
+    // release's loudness, measured — unless the person mastered it already.
+    if (!kept.some((i) => i.kind === "auto") || isMastered(useStudioStore.getState().master)) {
+      notify(`Kept “${titles}” — ⌘Z to undo`);
+      return;
     }
+    const target = targetFor(vibes);
+    notify(`Kept “${titles}” — mastering it to ${target.label}…`);
+    masterMixTo(target)
+      .then((done) => {
+        if (done) notify(`Kept “${titles}” and mastered it to ${target.label}: ${done.after.lufs.toFixed(1)} LUFS — ⌘Z undoes the mastering, again the rest`);
+      })
+      .catch(() => notify(`Kept “${titles}” — couldn't master it just now; try Master it on the Style tab`));
   }
 
   function close() {
@@ -1052,10 +1066,31 @@ export default function AiProducer() {
       keepPlace(bpm);
     });
   }
-  /** Make it sound good: on (in place of single fixes), or off again. */
+  /** Whether Pro mix went on because Make it sound good did (so it comes off with it). */
+  const proByAuto = useRef(false);
+  /**
+   * Make it sound good: on (in place of single fixes), or off again. On, it
+   * brings Pro mix with it when the lines are measured — the fixes alone
+   * only set speed, timing, key and volumes, and a vocal over a different
+   * beat needs its EQ, low end and space worked out to sound like a record.
+   */
   function fixAll() {
     const all = ideas.find((i) => i.kind === "auto");
-    if (all) toggle(all);
+    if (!all || !session) return;
+    const pro = ideas.find((i) => i.id === PRO_MIX_ID);
+    soon(all.id, () => {
+      const has = (id: string) => onNow().some((i) => i.id === id);
+      const wasOn = has(all.id);
+      toggleNow(all);
+      if (!pro) return;
+      if (!wasOn && has(all.id) && !has(PRO_MIX_ID) && fitting.has(pro.id)) {
+        toggleNow(pro);
+        proByAuto.current = has(PRO_MIX_ID);
+      } else if (wasOn && !has(all.id)) {
+        if (proByAuto.current && has(PRO_MIX_ID)) toggleNow(pro);
+        proByAuto.current = false;
+      }
+    });
   }
   const fixState = useCallback(
     (fix: FixId | null): FixState => (!fix || !fixable.has(fix) ? "none" : fixesOn.has(fix) ? "fixed" : "fixable"),
@@ -1477,7 +1512,7 @@ export default function AiProducer() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-bold">Make it sound good</p>
-                    <p className="line-clamp-2 text-[10.5px] leading-snug text-white/85">{autoOn ? lists.auto.short || "Every fix on" : "Speed, timing, key and volumes — every fix at once"}</p>
+                    <p className="line-clamp-2 text-[10.5px] leading-snug text-white/85">{autoOn ? lists.auto.short || "Every fix on" : lists.pro ? "Speed, timing, key, levels and a pro mix — mastered when you keep it" : "Speed, timing, key and volumes — every fix at once"}</p>
                   </div>
                   <Switch on={autoOn} onChange={act.fixAll} label={`Make it sound good: ${autoOn ? "on" : "off"}`} busy={working === lists.auto.id} disabled={!fits(lists.auto) || (working !== null && working !== lists.auto.id)} />
                 </div>
@@ -1491,7 +1526,7 @@ export default function AiProducer() {
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-bold">Pro mix</p>
                     <p className="line-clamp-2 text-[10.5px] leading-snug text-muted">
-                      {proOn ? "Every line measured and mixed — see what it did on the Style tab" : "Measured EQ, levels and space on every line — on top of the fixes"}
+                      {proOn ? "Every line measured and mixed — see what it did on the Style tab" : "Measured EQ, levels and space on every line — Make it sound good switches it on too"}
                     </p>
                   </div>
                   <Switch
