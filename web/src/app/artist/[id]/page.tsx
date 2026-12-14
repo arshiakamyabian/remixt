@@ -157,7 +157,7 @@ export default async function ArtistPage({
         {isOwner ? (
           <ArtistBioEditor initialBio={artist.bio} />
         ) : (
-          <p className="text-sm text-muted">{artist.bio || "No bio yet."}</p>
+          artist.bio && <p className="text-sm text-muted">{artist.bio}</p>
         )}
       </div>
 

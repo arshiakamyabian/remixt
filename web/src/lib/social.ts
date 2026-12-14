@@ -1,6 +1,7 @@
 import sql from "./db";
 import { ensureRemixStats } from "./models";
 import { ensureSchema } from "./schema";
+import { ensureSourceTypes } from "./sourceTypeStore";
 import { DEFAULTS } from "./settings/registry";
 import { ensureSplitQueueSchema } from "./splitQueue";
 import type { IconName } from "@/components/Icon";
@@ -309,7 +310,7 @@ export type RankedRemix = {
  * them this week (a like counts 2, a comment 1), or "played" by all-time plays.
  */
 export async function rankedRemixes(by: "trending" | "played", limit = 10): Promise<RankedRemix[]> {
-  await ensureSocialSchema();
+  await Promise.all([ensureSocialSchema(), ensureSourceTypes()]);
   const rows = await sql<RankedRemix[]>`
     SELECT * FROM (
       SELECT remixes.id, remixes.title, users.id AS artist_id, users.artist_name, remixes.cover_key,
@@ -321,7 +322,7 @@ export async function rankedRemixes(by: "trending" | "played", limit = 10): Prom
               + (SELECT COUNT(*) FROM remix_comments c WHERE c.remix_id = remixes.id
                      AND c.user_id <> remixes.owner_id AND c.created_at > now() - interval '7 days'))::int AS recent
       FROM remixes JOIN users ON users.id = remixes.owner_id
-      WHERE remixes.published
+      WHERE remixes.published AND remixes.source_type IN ('original', 'cc')
     ) ranked
     WHERE ${by === "trending" ? sql`recent > 0` : sql`plays > 0`}
     ORDER BY ${by === "trending" ? sql`recent DESC, likes DESC` : sql`plays DESC`}
