@@ -9,6 +9,7 @@
 // payout (payout_id) — so nothing is ever rewritten but the owner of held
 // money (when an artist is verified) and the payout a row belongs to.
 
+import { ensureSourceTypes } from "../sourceTypeStore";
 import { createHmac, randomUUID } from "crypto";
 import sql from "../db";
 import { ensureSchema } from "../schema";
@@ -27,6 +28,8 @@ let ready: Promise<void> | null = null;
 export function ensureMonetizeSchema(): Promise<void> {
   ready ??= (async () => {
     await ensureSchema();
+    // Royalties read each song's source type (only original music pays them).
+    await ensureSourceTypes();
     await sql`
       CREATE TABLE IF NOT EXISTS ad_campaigns (
         id TEXT PRIMARY KEY,
@@ -225,12 +228,12 @@ export function parseTarget(text: string | null | undefined): Target {
   return m ? { kind: m[1] as "remix" | "track", id: m[2] } : null;
 }
 
-type SongRow = { track_id: string; kind: string; take: boolean; holder: string | null; uploader: string | null; miner: string | null };
+type SongRow = { track_id: string; kind: string; take: boolean; holder: string | null; uploader: string | null; miner: string | null; original: boolean };
 
 function songsOf(rows: SongRow[]): SourceSong[] {
   const songs = new Map<string, SourceSong>();
   for (const r of rows) {
-    const s = songs.get(r.track_id) ?? { trackId: r.track_id, parts: [], holderId: r.holder, take: r.take, uploaderId: r.uploader, minerId: r.miner };
+    const s = songs.get(r.track_id) ?? { trackId: r.track_id, parts: [], holderId: r.holder, take: r.take, uploaderId: r.uploader, minerId: r.miner, paysRoyalties: r.original };
     if (!s.parts.includes(r.kind)) s.parts.push(r.kind);
     songs.set(r.track_id, s);
   }
@@ -247,11 +250,21 @@ const helpers = () => sql`
             ORDER BY j.updated_at DESC LIMIT 1), tracks.owner_id) AS miner
 `;
 
-/** Who holds a song's rights: a take's singer, the verified claimant — or nobody yet. */
+/**
+ * Who holds a song's rights: a take's singer, the verified claimant, else
+ * the uploader who stated they own it, once their email is confirmed — or
+ * nobody yet (held). Only original music pays royalties (see `original`).
+ */
 const holder = () => sql`
   CASE WHEN 'studio recording' = ANY(tracks.tags) THEN tracks.owner_id
-       ELSE (SELECT rc.user_id FROM rights_claims rc WHERE rc.track_id = tracks.id AND rc.status = 'verified') END
+       ELSE COALESCE(
+         (SELECT rc.user_id FROM rights_claims rc WHERE rc.track_id = tracks.id AND rc.status = 'verified'),
+         (SELECT u.id FROM users u WHERE u.id = tracks.owner_id AND tracks.rights_confirmed_by = u.id AND u.email_verified_at IS NOT NULL)
+       ) END
 `;
+
+/** Whether a song is original music, the only kind that pays royalties (lib/sourceType.ts). */
+const original = () => sql`(tracks.source_type = 'original') AS original`;
 
 export async function remixParties(remixId: string): Promise<RemixParties | null> {
   await ensureMonetizeSchema();
@@ -263,7 +276,7 @@ export async function remixParties(remixId: string): Promise<RemixParties | null
   if (!remix) return null;
   const [songs, collaborators] = await Promise.all([
     sql<SongRow[]>`
-      SELECT tracks.id AS track_id, stems.kind, ('studio recording' = ANY(tracks.tags)) AS take, ${holder()} AS holder, ${helpers()}
+      SELECT tracks.id AS track_id, stems.kind, ('studio recording' = ANY(tracks.tags)) AS take, ${holder()} AS holder, ${helpers()}, ${original()}
       FROM remix_lanes JOIN stems ON stems.id = remix_lanes.stem_id JOIN tracks ON tracks.id = stems.track_id
       WHERE remix_lanes.remix_id = ${remixId} AND NOT remix_lanes.muted
     `,
@@ -287,7 +300,7 @@ export async function sharesFor(placement: Placement, target: Target): Promise<S
   }
   await ensureMonetizeSchema();
   const rows = await sql<SongRow[]>`
-    SELECT tracks.id AS track_id, stems.kind, ('studio recording' = ANY(tracks.tags)) AS take, ${holder()} AS holder, ${helpers()}
+    SELECT tracks.id AS track_id, stems.kind, ('studio recording' = ANY(tracks.tags)) AS take, ${holder()} AS holder, ${helpers()}, ${original()}
     FROM stems JOIN tracks ON tracks.id = stems.track_id WHERE tracks.id = ${target.id}
   `;
   const [song] = songsOf(rows);

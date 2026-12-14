@@ -106,6 +106,12 @@ export type SourceSong = {
   minerId?: string | null;
   /** A take: the holder sang it (role "vocalist" rather than "artist"). */
   take?: boolean;
+  /**
+   * False: not original music (commercial, Creative Commons, unverified —
+   * lib/sourceType.ts), so nobody is paid royalties for it: its artist's and
+   * uploader's parts stay with Remixt. Unset counts as original.
+   */
+  paysRoyalties?: boolean;
 };
 
 export type RemixParties = {
@@ -134,17 +140,25 @@ function songWeights(songs: SourceSong[], rules: ShareRules): number[] {
   return songs.map((s) => s.parts.reduce((sum, kind) => sum + partWeight(kind, rules.vocalWeight), 0));
 }
 
-/** The artists' part: each song by the parts of it used, each to its holder (or held for them). */
+/**
+ * The artists' part: each song by the parts of it used, each to its holder
+ * (or held for them). Royalties are paid on original music only: a song
+ * that isn't leaves its part with Remixt.
+ */
 function artistShares(sources: SourceSong[], bp: number, rules: ShareRules): Share[] {
   const songs = sources.filter((s) => s.parts.length);
   const weights = songWeights(songs, rules);
   const parts = allocate(bp, weights);
-  return songs.map((s, i) => ({
-    to: s.holderId ? { kind: "user", userId: s.holderId } : { kind: "held", trackId: s.trackId },
-    role: s.take ? "vocalist" : "artist",
-    weight: parts[i],
-    trackId: s.trackId,
-  }));
+  return songs.map((s, i) =>
+    s.paysRoyalties === false
+      ? { to: { kind: "platform" }, role: "platform", weight: parts[i] }
+      : {
+          to: s.holderId ? { kind: "user", userId: s.holderId } : { kind: "held", trackId: s.trackId },
+          role: s.take ? "vocalist" : "artist",
+          weight: parts[i],
+          trackId: s.trackId,
+        }
+  );
 }
 
 /**
@@ -162,7 +176,8 @@ function helperShares(sources: SourceSong[], platformBp: number, rules: ShareRul
   for (const role of ["uploader", "miner"] as const) {
     const parts = allocate(rules[role], weights);
     songs.forEach((s, i) => {
-      const who = s.take ? null : role === "uploader" ? s.uploaderId : s.minerId;
+      // The uploader is paid on original music only (royalties); the miner for the work of splitting it.
+      const who = s.take ? null : role === "uploader" ? (s.paysRoyalties === false ? null : s.uploaderId) : s.minerId;
       if (!who || !parts[i]) return;
       shares.push({ to: { kind: "user", userId: who }, role, weight: parts[i], trackId: s.trackId });
       given += parts[i];

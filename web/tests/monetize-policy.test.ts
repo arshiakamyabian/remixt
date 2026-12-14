@@ -209,3 +209,27 @@ describe("the owner's own numbers", () => {
     assert.equal(byRole(shares, "platform"), 4_000);
   });
 });
+
+describe("royalties on original music only", () => {
+  const song = (trackId: string, paysRoyalties: boolean) => ({ trackId, parts: ["vocals"], holderId: "artist-" + trackId, uploaderId: "up-" + trackId, minerId: "miner-" + trackId, paysRoyalties });
+
+  test("an original song pays its artist and uploader", () => {
+    const shares = songShares(song("a", true));
+    assert.ok(shares.some((s) => s.role === "artist" && s.to.kind === "user" && s.to.userId === "artist-a"));
+    assert.ok(shares.some((s) => s.role === "uploader"));
+  });
+
+  test("a song that isn't original pays no artist or uploader: that part stays with Remixt", () => {
+    const shares = songShares(song("b", false));
+    assert.equal(shares.filter((s) => s.role === "artist" || s.role === "uploader").length, 0);
+    assert.equal(shares.reduce((sum, s) => sum + s.weight, 0), 10_000, "nothing lost");
+    assert.ok(shares.some((s) => s.role === "miner"), "the split's miner is still paid for the work");
+  });
+
+  test("in a remix, only the original song's artist is paid", () => {
+    const shares = remixShares({ remixId: "r", ownerId: "maker", collaborators: [], parent: null, sources: [song("a", true), song("b", false)] });
+    const artists = shares.filter((s) => s.role === "artist");
+    assert.deepEqual(artists.map((s) => (s.to.kind === "user" ? s.to.userId : "")), ["artist-a"]);
+    assert.equal(shares.reduce((sum, s) => sum + s.weight, 0), 10_000);
+  });
+});
