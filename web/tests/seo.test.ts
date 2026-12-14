@@ -12,7 +12,7 @@ import { describe, test } from "node:test";
 import { showsFooter } from "../src/lib/bareView.ts";
 import { SITE_DESCRIPTION, SITE_NAME } from "../src/lib/site.ts";
 import { isStemKind } from "../src/lib/stemKinds.ts";
-import { TOOL_LOCALES, toolLanguages, toolPage, toolPages, toolPath, toolsHubPath } from "../src/lib/tools.ts";
+import { TOOL_LOCALES, TOOL_PAGES_BASE, toolLanguages, toolPage, toolPages, toolPath, toolsHubPath } from "../src/lib/tools.ts";
 import { TOOL_UI } from "../src/lib/toolsUi.ts";
 
 const TEMPLATE_EXTRA = ` · ${SITE_NAME}`.length;
@@ -84,9 +84,12 @@ describe("tool pages in other languages", () => {
     }
   });
 
+  // The English pages' extra sections (lib/toolsMore.ts) aren't translated
+  // yet, and the Persian pages are noindex until they are: twins follow the
+  // base pages.
   test("a twin says the same shape of thing: same steps, sections, library kind and related pages", () => {
-    for (const locale of TOOL_LOCALES) {
-      for (const en of english) {
+    for (const locale of TOOL_LOCALES.filter((l) => l !== "en")) {
+      for (const en of TOOL_PAGES_BASE) {
         const t = toolPage(en.slug, locale)!;
         assert.equal(t.steps.length, en.steps.length, `${locale}/${t.slug}: steps`);
         assert.equal(t.sections.length, en.sections.length, `${locale}/${t.slug}: sections`);

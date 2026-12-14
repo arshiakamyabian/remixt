@@ -12,7 +12,7 @@ import ToolWorkbench from "./ToolWorkbench";
 import KeyBpmFinder from "./KeyBpmFinder";
 import KeyTempoChanger from "./KeyTempoChanger";
 import GuideCards from "@/components/guides/GuideCards";
-import { guidesForTool } from "@/lib/guides";
+import { guide, guidesForTool } from "@/lib/guides";
 import { workbenchFor } from "@/lib/toolWorkbench";
 import { TOOL_UI } from "@/lib/toolsUi";
 
@@ -59,7 +59,8 @@ export default async function ToolPageView({ tool, locale }: { tool: ToolPage; l
   const hub = toolsHubPath(locale);
   const url = absoluteUrl(toolPath(tool.slug, locale));
   // The guides are in English: linked from the English pages only.
-  const guides = locale === "en" ? guidesForTool(tool.slug).slice(0, 3) : [];
+  const picked = tool.guides?.map((slug) => guide(slug)).filter((g) => g !== undefined);
+  const guides = locale === "en" ? (picked?.length ? picked : guidesForTool(tool.slug)).slice(0, 3) : [];
 
   return (
     <div className="flex flex-1 flex-col">

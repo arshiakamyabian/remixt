@@ -15,6 +15,7 @@
 
 import type { StemKind } from "./stemKinds";
 import { TOOL_PAGES_FA } from "./toolsFa";
+import { TOOL_MORE } from "./toolsMore";
 
 export type ToolStep = { name: string; text: string };
 export type ToolSection = { heading: string; paragraphs: string[] };
@@ -22,6 +23,8 @@ export type ToolFaq = { q: string; a: string };
 
 export type ToolPage = {
   slug: string;
+  /** Guides to read next (slugs in lib/guides.ts), when they're chosen by hand rather than by the guides' own tool lists. */
+  guides?: string[];
   /** Short name: link text, cards, breadcrumbs. */
   name: string;
   /** The tab title; the layout adds " · Remixt", so it stays ≤ 51 characters. */
@@ -57,7 +60,7 @@ const SHARED_FAQ: ToolFaq[] = [
   },
   {
     q: "Which songs can I use?",
-    a: "Songs you have the right to use: your own music, tracks you've licensed, or songs for private practice. Rights holders can ask for anything shared on Remixt to be taken down.",
+    a: "Any song for your own private practice: commercial releases stay private to you. Only your own music, or Creative Commons songs under CC BY or CC0, can be published, and rights holders can ask for anything shared on Remixt to be taken down.",
   },
 ];
 
@@ -73,7 +76,8 @@ const SPLIT_STEPS = (last: ToolStep): ToolStep[] => [
   last,
 ];
 
-export const TOOL_PAGES: ToolPage[] = [
+/** The pages before the English-only additions: what the translations follow. */
+export const TOOL_PAGES_BASE: ToolPage[] = [
   {
     slug: "vocal-remover",
     name: "Vocal remover",
@@ -433,7 +437,7 @@ export const TOOL_PAGES: ToolPage[] = [
       {
         heading: "Publish it",
         paragraphs: [
-          "Published remixes get their own page with a player, cover art and credits to the songs they came from, and can be shared, embedded, entered in challenges and played on Remixt radio.",
+          "A mashup of your own songs or Creative Commons songs can be published: it gets its own page with a player, cover art and credits to the songs it came from, and can be shared, embedded, entered in challenges and played on Remixt radio. Mashups of commercial releases stay private, for you to play and download.",
         ],
       },
     ],
@@ -498,7 +502,7 @@ export const TOOL_PAGES: ToolPage[] = [
       },
       {
         q: "Can I earn from my remix?",
-        a: "Published remixes can show ads if you switch them on, and you're paid a share; the artists of the songs you used are paid theirs too.",
+        a: "Published remixes of original or Creative Commons music can show ads, and you're paid a share. The artists of original songs you used are paid theirs too; remixes of commercial releases stay private and earn nothing.",
       },
       ...SHARED_FAQ,
     ],
@@ -625,6 +629,14 @@ export const TOOL_PAGES: ToolPage[] = [
     points: ["Free", "Runs in your browser", "Nothing uploaded", "Works on phones"],
   },
 ];
+
+// Each English page also gets its use cases, quality tips and limitations,
+// a fifth question where it had four, and its guides (lib/toolsMore.ts).
+export const TOOL_PAGES: ToolPage[] = TOOL_PAGES_BASE.map((t) => {
+  const more = TOOL_MORE[t.slug];
+  if (!more) return t;
+  return { ...t, sections: [...t.sections, ...more.sections], faq: [...t.faq, ...(more.faq ?? [])].slice(0, 5), guides: more.guides };
+});
 
 /** The languages the tool pages are written in. English lives at /tools, the rest under /<locale>/tools. */
 export const TOOL_LOCALES = ["en", "fa"] as const;
