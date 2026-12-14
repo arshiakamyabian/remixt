@@ -142,7 +142,7 @@ export default function UploadManager({ youtubeImport }: { youtubeImport: boolea
 
   function confirmRights() {
     if (rights) return true;
-    setUploadError("Tick the box to confirm you have the right to share these songs first.");
+    setUploadError("Tick the box to confirm you own this music or have the rights to let others remix and stream it.");
     return false;
   }
 
@@ -195,10 +195,14 @@ export default function UploadManager({ youtubeImport }: { youtubeImport: boolea
           className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
         />
         <span>
-          I made these songs, or I have permission from whoever owns them to share them on Remixt for others to
-          remix. <span className="text-muted">Songs uploaded without the rights will be removed —</span>{" "}
+          I own this music or have the rights to let others remix and stream it.{" "}
+          <span className="text-muted">
+            Each song is checked against commercial releases using a 12-second clip (the song itself stays on your device). A song that
+            matches a release, or can&apos;t be checked, stays private to you — you can still remix and download it. Songs uploaded
+            without the rights are removed —
+          </span>{" "}
           <a href="/takedown" className="text-brand-strong hover:underline">
-            takedown requests
+            copyright &amp; takedown
           </a>
           .
         </span>

@@ -28,6 +28,12 @@ export default async function PrivacyPage() {
         The splitter runs in your own browser. A song you split there never leaves your device unless you choose to upload or publish it. Songs you
         upload are stored so you (and, if you make them public, others) can use them; private songs are shown only to you and the people you share them with.
       </p>
+      <p>
+        When you upload a song, a 12-second, mono, low-quality clip of it is sent through our server to an audio fingerprinting service (ACRCloud or
+        AudD) to check whether it is a commercial release. The clip is used only for that check: we don&apos;t store it, and the service returns only
+        whether it recognised a release (its title, artist, label and how sure it is). A song that matches a release, or that can&apos;t be checked,
+        stays private to you.
+      </p>
 
       <h2>Your account</h2>
       <ul>

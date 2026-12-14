@@ -80,6 +80,8 @@ const nextConfig = (phase: string): NextConfig => ({
     // The share cards' font, read from disk (lib/ogText.tsx).
     "/opengraph-image": ["./assets/fonts/*.ttf"],
     "/remixes/\\[id\\]/opengraph-image": ["./assets/fonts/*.ttf"],
+    // The migrations, applied on first use by any route that reads songs (lib/sourceTypeStore.ts).
+    "/*": ["./migrations/*.sql"],
   },
   turbopack: {
     root: path.join(__dirname),

@@ -7,6 +7,8 @@ import { notify } from "@/lib/notifications";
 import { ensureSchema } from "@/lib/schema";
 import { PART_KINDS, publishPlan } from "@/lib/songPrivacy";
 import { trackServer } from "@/lib/analyticsStore";
+import { isPublishable, songNotPublishableMessage } from "@/lib/sourceType";
+import { trackSourceType } from "@/lib/sourceTypeStore";
 
 // Who can see and use a track — its owner decides (rules: lib/songPrivacy.ts).
 // A take recorded in the booth starts private ("only me"), and so does any
@@ -71,6 +73,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   // Everyone = every part; only me = none; or exactly the parts chosen.
   const chosen = parsed.data.parts ?? (parsed.data.visibility === "public" ? has : []);
   const plan = publishPlan(has, chosen);
+  // Only original or Creative Commons songs can be public (lib/sourceType.ts).
+  if (plan.visibility === "public") {
+    const type = (await trackSourceType(found.track.id)) ?? "unverified";
+    if (!isPublishable(type)) {
+      return NextResponse.json({ error: songNotPublishableMessage(type), sourceType: type }, { status: 409 });
+    }
+  }
   await sql.begin(async (tx) => {
     await tx`UPDATE tracks SET visibility = ${plan.visibility} WHERE id = ${found.track.id}`;
     await tx`UPDATE stems SET held_back = (kind = ANY(${plan.heldBack})) WHERE track_id = ${found.track.id}`;

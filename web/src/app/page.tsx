@@ -91,7 +91,7 @@ const FAQ = [
   },
   {
     q: "Does my song get uploaded?",
-    a: "The original never leaves your device. It's split in your browser, and only the vocal and beat stems are uploaded to your library.",
+    a: "The original never leaves your device. It's split in your browser, and only the vocal and beat stems are uploaded to your library — plus a 12-second, low-quality clip that's checked against commercial releases and then discarded.",
   },
   {
     q: "Can I split songs on my phone?",

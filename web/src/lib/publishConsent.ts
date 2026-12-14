@@ -137,8 +137,13 @@ export async function decide(
   }
   let published = false;
   if (remix.publish_requested && !remix.published && (await stillWaiting(remixId, remix.owner_id)).length === 0) {
-    await sql`UPDATE remixes SET published = true, publish_requested = false, updated_at = now() WHERE id = ${remixId}`;
-    published = true;
+    // The database keeps anything not original or Creative Commons private (migration 001): read back what it did.
+    const [row] = await sql<{ published: boolean }[]>`
+      UPDATE remixes SET published = true, publish_requested = false, updated_at = now() WHERE id = ${remixId} RETURNING published
+    `;
+    published = !!row?.published;
+  }
+  if (published) {
     trackServer("publish", remix.owner_id, { what: "remix", after: "consent" });
     await notifyRemixCreated(remixId, remix.owner_id).catch(() => {});
   }

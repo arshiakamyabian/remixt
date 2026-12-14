@@ -8,6 +8,7 @@ import { upload, type Send, type UploadTarget } from "./directUpload";
 import { fetchInSlices } from "./stemFetch";
 import { SPLITTER_MODEL_URL } from "../modelMirror";
 import { isConstrainedDevice } from "./device";
+import { checkClip, makeClip } from "./fingerprintClip";
 import {
   STEM_BITRATES,
   type SplitOutput,
@@ -436,7 +437,7 @@ export async function splitSong(
   file: File,
   onStage: (stage: UploadStage) => void,
   { own = true, signal }: { own?: boolean; signal?: AbortSignal } = {}
-): Promise<{ result: SplitResult; duration: number }> {
+): Promise<{ result: SplitResult; duration: number; clip: Blob }> {
   return splitter.exclusive(own, () => onStage({ stage: "waiting" }), async () => {
     signal?.throwIfAborted();
     // On a computer the model starts loading while the song decodes; a
@@ -445,6 +446,8 @@ export async function splitSong(
     if (!constrained) void splitter.load().catch(() => {});
     onStage({ stage: "decoding" });
     const { left, right, duration } = await decode(file);
+    // The few seconds checked against commercial releases (lib/client/fingerprintClip.ts).
+    const clip = makeClip(left, right, SAMPLE_RATE);
 
     if (splitter.state.status !== "ready") onStage({ stage: "loading-model" });
     await splitter.load();
@@ -452,7 +455,7 @@ export async function splitSong(
     onStage({ stage: "splitting", progress: 0 });
     try {
       const result = await splitter.split(left, right, (stage, value) => onStage({ stage, progress: value }), signal);
-      return { result, duration };
+      return { result, duration, clip };
     } finally {
       // Give the memory back before uploading, and to the rest of the app.
       if (constrained) splitter.unload();
@@ -640,9 +643,13 @@ export async function uploadSong(
   const existing = sourceHash ? await alreadyThere(sourceHash, signal) : null;
   if (existing) return { id: existing.id, existing };
 
-  const { result, duration } = await splitSong(file, onStage, { signal });
+  const { result, duration, clip } = await splitSong(file, onStage, { signal });
   signal?.throwIfAborted();
   const analysis = await measureSplit(result);
+  signal?.throwIfAborted();
+  // Is it a commercial release? A 12-second clip is checked (the song stays here); the
+  // signed answer goes with the song, and a song that matched — or couldn't be checked — stays private.
+  const checked = await checkClip(clip, sourceHash, signal);
   signal?.throwIfAborted();
 
   // Sent again if it doesn't arrive: a second, unfinished copy of the
@@ -658,6 +665,7 @@ export async function uploadSong(
         ...splitTrackPayload(file, result, duration, tags, analysis),
         ...(sourceHash ? { sourceHash } : {}),
         ...(keepPrivate ? { private: true } : {}),
+        ...(checked.note ? { fingerprintNote: checked.note } : {}),
         // The upload form doesn't start without the box ticked.
         rightsConfirmed: true,
       }),

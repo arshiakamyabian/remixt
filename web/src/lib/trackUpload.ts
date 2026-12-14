@@ -2,11 +2,13 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import sql from "./db";
 import { getStemsByTrack } from "./models";
-import { ensureSchema } from "./schema";
 import { createUploadTarget, deleteStemFile, forgetStoredKeys, storedObject, type UploadTarget } from "./storage";
 import { normaliseTags } from "./tags";
 import { STEM_KINDS, type StemKind } from "./stemKinds";
 import { parseTrackAnalysis } from "./trackAnalysis";
+import { readOutcome } from "./fingerprint";
+import { decideUploadSource, trackVisibility, type FingerprintMatch, type SourceType } from "./sourceType";
+import { ensureSourceTypes, stemSourceType } from "./sourceTypeStore";
 
 // Songs are split in a browser — the uploader's own, or a helper's for a
 // song queued from a phone (see splitQueue.ts) — so a track arrives
@@ -40,9 +42,29 @@ export const splitTrackSchema = z.object({
     .optional(),
   /** Measured from the beat as it was split (lib/trackAnalysis.ts); checked before it's kept. */
   analysis: z.unknown().optional(),
+  /** The signed answer of /api/fingerprint for this song (lib/fingerprint). Without it, the song is treated as commercial. */
+  fingerprintNote: z.string().max(4000).optional(),
+  /** A stem from the library split again in the Studio: the new song is what that one was. */
+  fromStemId: z.string().max(100).optional(),
+  /** "I own this music or have the rights to let others remix and stream it." */
+  rightsConfirmed: z.boolean().default(false),
 });
 
 export type SplitTrack = z.infer<typeof splitTrackSchema>;
+
+/**
+ * Where a new song's music comes from (lib/sourceType.ts): a take sung in
+ * the Studio is its singer's own; a stem split again is what its song was;
+ * anything else is what the fingerprint check and the uploader's rights
+ * statement make it — "commercial" (private) unless no release matched and
+ * they confirmed they own it.
+ */
+export async function sourceOfUpload(ownerId: string, data: Pick<SplitTrack, "recording" | "fromStemId" | "fingerprintNote" | "sourceHash" | "rightsConfirmed">): Promise<{ type: SourceType; match: FingerprintMatch | null; checked: boolean }> {
+  if (data.recording) return { type: data.rightsConfirmed ? "original" : "commercial", match: null, checked: false };
+  if (data.fromStemId) return { type: await stemSourceType(data.fromStemId), match: null, checked: false };
+  const outcome = data.sourceHash ? await readOutcome(data.fingerprintNote, { userId: ownerId, songHash: data.sourceHash }) : null;
+  return { type: decideUploadSource(outcome, data.rightsConfirmed), match: outcome?.result === "match" ? outcome.match : null, checked: !!outcome };
+}
 
 /**
  * Creates a "processing" track owned by `ownerId` and returns where each
@@ -52,9 +74,10 @@ export type SplitTrack = z.infer<typeof splitTrackSchema>;
 export async function createTrackForUpload(
   ownerId: string,
   data: SplitTrack
-): Promise<{ id: string; uploads: Record<string, UploadTarget> } | { error: string }> {
+): Promise<{ id: string; uploads: Record<string, UploadTarget>; sourceType: SourceType; match: FingerprintMatch | null } | { error: string }> {
   if (!data.recording && !data.beatPeaks) return { error: "A split song needs its beat" };
-  await ensureSchema();
+  await ensureSourceTypes();
+  const source = await sourceOfUpload(ownerId, data);
   const tags = normaliseTags(data.tags);
   const trackId = randomUUID();
   const peaks: Partial<Record<StemKind, number[]>> = data.recording
@@ -77,12 +100,16 @@ export async function createTrackForUpload(
     // original_url stays empty: the original isn't kept.
     // A take recorded in the booth is private to its singer until they share it, as is a
     // song brought into the Studio to sing over.
+    // Public only when its music may be (original or Creative Commons) and its owner wants it so.
     await tx`
       INSERT INTO tracks (id, owner_id, title, original_filename, status, duration, bpm, original_url,
-                          tags, rights_confirmed_at, visibility, source_hash, analysis_json, music_key)
+                          tags, rights_confirmed_at, rights_confirmed_by, visibility, source_hash, analysis_json, music_key,
+                          source_type, fingerprint_match, fingerprint_checked_at)
       VALUES (${trackId}, ${ownerId}, ${data.title}, ${data.filename}, 'processing', ${data.duration}, ${data.bpm}, '',
-              ${tags}, now(), ${data.recording || data.private ? "private" : "public"}, ${data.sourceHash ?? null},
-              ${analysis ? tx.json(analysis) : null}, ${analysis?.key ?? null})
+              ${tags}, ${data.rightsConfirmed ? new Date() : null}, ${data.rightsConfirmed ? ownerId : null},
+              ${trackVisibility(source.type, data.recording || data.private)}, ${data.sourceHash ?? null},
+              ${analysis ? tx.json(analysis) : null}, ${analysis?.key ?? null},
+              ${source.type}, ${source.match ? tx.json(source.match) : null}, ${source.checked ? new Date() : null})
     `;
     for (const kind of kinds) {
       await tx`
@@ -95,7 +122,7 @@ export async function createTrackForUpload(
   const targets = await Promise.all(
     kinds.map((kind) => createUploadTarget(`stems/${trackId}/${kind}.mp3`, `/api/tracks/${trackId}/stems/${kind}`))
   );
-  return { id: trackId, uploads: Object.fromEntries(kinds.map((kind, i) => [kind, targets[i]])) };
+  return { id: trackId, uploads: Object.fromEntries(kinds.map((kind, i) => [kind, targets[i]])), sourceType: source.type, match: source.match };
 }
 
 /**

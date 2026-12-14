@@ -88,8 +88,9 @@ export async function splitLane(lane: StudioLane, onStage: (stage: UploadStage) 
         beatPeaks: result.peaks.beat,
         partPeaks: { drums: result.peaks.drums, bass: result.peaks.bass, other: result.peaks.other },
         tags: ["studio-split"],
-        // The stem is already in the library under someone's confirmed rights.
+        // The stem is already in the library under someone's confirmed rights; the split is what its song was.
         rightsConfirmed: true,
+        fromStemId: lane.stemId,
       }),
     }),
     "Couldn't save the split"
