@@ -6,7 +6,6 @@ import { ArrowLeft, Check, Code2, Copy, Gamepad2, Radio, Headphones, History as 
 import { clock, useRadio } from "@/lib/client/radioClient";
 import { Countdown, History, ItemRow, LiveDot, Progress, RadioArt, RequestPanel, SourceChip, Visualizer, VoteBoard } from "./RadioBits";
 import RadioLyrics from "./RadioLyrics";
-import AdCard from "@/components/ads/AdCard";
 import WrongInfoButton from "@/components/WrongInfoButton";
 import RemixtMark from "@/components/RemixtMark";
 import type { RadioAdBreak } from "@/lib/client/radioClient";
@@ -283,8 +282,8 @@ export default function RadioStation({ slug, name, signedIn }: { slug: string; n
         </div>
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
           {radio.adBreak && <AdBreakBanner ad={radio.adBreak} />}
-          {/* The song on air's: a view pays its artists (and a remix's makers). A new song, a new spot. */}
-          <AdCard key={now ? `${now.kind}:${now.id}` : "none"} placement="radio" target={now ? `${now.kind}:${now.id}` : null} spot="radio" className="rounded-3xl" />
+          {/* No ad spot on the radio: ads appear only on the site's own content pages and public
+              original or Creative Commons remix and artist pages (lib/adPages.ts). */}
           <section className="rounded-3xl border border-border bg-surface/80 p-4 sm:p-5">
             <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
               <HistoryIcon className="size-5 text-drums" /> Just played

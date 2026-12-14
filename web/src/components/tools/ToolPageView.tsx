@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdsenseScript from "@/components/ads/AdsenseScript";
 import type { Metadata } from "next";
 import { Check, ChevronRight, Languages, Library } from "lucide-react";
 import ToolCards from "@/components/landing/ToolCards";
@@ -63,6 +64,8 @@ export default async function ToolPageView({ tool, locale }: { tool: ToolPage; l
 
   return (
     <div className="flex flex-1 flex-col">
+      {/* Ads may appear on this page (lib/adPages.ts). */}
+      <AdsenseScript />
       <JsonLd
         data={[
           {

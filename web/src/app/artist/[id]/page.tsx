@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { adsAllowedOnArtist } from "@/lib/adPages";
+import AdsenseScript from "@/components/ads/AdsenseScript";
+import { ensureSourceTypes } from "@/lib/sourceTypeStore";
+import type { SourceType } from "@/lib/sourceType";
 import { Headphones } from "lucide-react";
 import { notFound } from "next/navigation";
 import sql from "@/lib/db";
@@ -88,6 +92,19 @@ export default async function ArtistPage({
   `;
 
   const published = remixes.filter((r) => r.published);
+
+  // Ads only when everything public here is original or Creative Commons, and never
+  // on the owner's own view, which lists their private things too (lib/adPages.ts).
+  await ensureSourceTypes();
+  const publicTypes = isOwner
+    ? []
+    : (
+        await sql<{ source_type: SourceType }[]>`
+          SELECT source_type FROM remixes WHERE owner_id = ${artist.id} AND published
+          UNION ALL SELECT source_type FROM tracks WHERE owner_id = ${artist.id} AND visibility = 'public'
+        `
+      ).map((r) => r.source_type);
+  const showAds = adsAllowedOnArtist(publicTypes);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
@@ -209,7 +226,12 @@ export default async function ArtistPage({
           </div>
         )}
       </section>
-      <AdCard placement="site" className="mt-10" />
+      {showAds && (
+        <>
+          <AdsenseScript />
+          <AdCard placement="site" className="mt-10" />
+        </>
+      )}
     </div>
   );
 }

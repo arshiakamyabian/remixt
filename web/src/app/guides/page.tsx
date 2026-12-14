@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdsenseScript from "@/components/ads/AdsenseScript";
 import Link from "next/link";
 import { Wand2 } from "lucide-react";
 import GuideCards from "@/components/guides/GuideCards";
@@ -19,6 +20,8 @@ export const metadata: Metadata = pageMetadata({
 export default function GuidesPage() {
   return (
     <div className="flex flex-1 flex-col">
+      {/* Ads may appear on this page (lib/adPages.ts). */}
+      <AdsenseScript />
       <JsonLd
         data={[
           {

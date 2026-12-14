@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdsenseScript from "@/components/ads/AdsenseScript";
 import ToolCards from "@/components/landing/ToolCards";
 import { LanguageLinks } from "@/components/tools/ToolPageView";
 import { JsonLd, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
@@ -23,6 +24,8 @@ export default function ToolsHub({ locale }: { locale: ToolLocale }) {
   const ui = TOOL_UI[locale];
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
+      {/* Ads may appear on this page (lib/adPages.ts). */}
+      <AdsenseScript />
       <JsonLd
         data={[
           {

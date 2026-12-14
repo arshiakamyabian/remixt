@@ -10,7 +10,9 @@ import RemixComments from "@/components/RemixComments";
 import ReportButton from "@/components/ReportButton";
 import RemixCredits from "@/components/RemixCredits";
 import CcAttribution from "@/components/CcAttribution";
-import { ccCreditsOfRemix } from "@/lib/sourceTypeStore";
+import { ccCreditsOfRemix, remixSourceType } from "@/lib/sourceTypeStore";
+import { adsAllowedOnRemix } from "@/lib/adPages";
+import AdsenseScript from "@/components/ads/AdsenseScript";
 import RemixCover from "@/components/RemixCover";
 import AdCard from "@/components/ads/AdCard";
 import PrerollGate from "@/components/ads/PrerollGate";
@@ -91,7 +93,10 @@ export default async function RemixDetailPage({
     getArtistProgress(remix.artist_id),
     getRemixCredits(remix.id),
     // Ads never break the page: on any trouble, as if they were off.
-    remixAds(remix.id).catch(() => null),
+    // Ads only on a public remix of original or Creative Commons music (lib/adPages.ts).
+    remixSourceType(remix.id)
+      .then((sourceType) => (adsAllowedOnRemix({ published: remix.published, sourceType }) ? remixAds(remix.id) : null))
+      .catch(() => null),
     remixParties(remix.id).catch(() => null),
     ccCreditsOfRemix(remix.id).catch(() => []),
   ]);
@@ -176,6 +181,7 @@ export default async function RemixDetailPage({
       />
 
       {/* The audio ad before it plays, where its maker (or an artist's Monetize) allows one. */}
+      {ads?.on && <AdsenseScript />}
       {remix.published && ads?.on && ads.kinds.includes("preroll") && !isOwner && <PrerollGate remixId={remix.id} />}
 
       {/* This remix's spot, where its maker put it: a view pays its remixer(s), the songs' artists and the site (lib/monetize/policy.ts). */}

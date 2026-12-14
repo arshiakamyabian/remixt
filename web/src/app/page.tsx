@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdsenseScript from "@/components/ads/AdsenseScript";
 import RadioBanner from "@/components/radio/RadioBanner";
 import { listStations } from "@/lib/radio";
 import {
@@ -166,6 +167,8 @@ export default async function Home() {
 
   return (
     <div className="flex flex-1 flex-col">
+      {/* Ads may appear on this page (lib/adPages.ts). */}
+      <AdsenseScript />
       <JsonLd
         data={[
           {

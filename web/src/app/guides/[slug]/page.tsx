@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdsenseScript from "@/components/ads/AdsenseScript";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ChevronRight, Clock, ListOrdered, Wand2 } from "lucide-react";
@@ -41,6 +42,8 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 
   return (
     <div className="flex flex-1 flex-col">
+      {/* Ads may appear on this page (lib/adPages.ts). */}
+      <AdsenseScript />
       <JsonLd
         data={[
           {

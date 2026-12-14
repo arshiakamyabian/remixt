@@ -1,5 +1,8 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { adsAllowedOnPath } from "@/lib/adPages";
+
 // An ad spot. What makes it a good one:
 // - Its size is held from the first paint (no page jumping when it fills).
 // - It says what it is: "Sponsored" (a paying ad) or "From Remixt" (ours).
@@ -65,7 +68,20 @@ function sendClick(token: string | null) {
   }
 }
 
-export default function AdCard({
+/**
+ * An ad spot — only on a page ads may appear on (lib/adPages.ts). Remix and
+ * artist pages decide on the server (they know the music's source); this
+ * guards every other page, so a spot added somewhere it shouldn't be shows
+ * nothing.
+ */
+export default function AdCard(props: Parameters<typeof AdSpotCard>[0]) {
+  const path = usePathname() ?? "";
+  const remixOrArtist = /^\/(remixes|artist)\/[^/]+\/?$/.test(path);
+  if (!remixOrArtist && !adsAllowedOnPath(path)) return null;
+  return <AdSpotCard {...props} />;
+}
+
+function AdSpotCard({
   placement,
   target,
   spot,
