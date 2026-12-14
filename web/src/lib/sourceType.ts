@@ -95,6 +95,14 @@ export function songNotPublishableMessage(type: SourceType): string {
     : "This song hasn't been verified, so it stays private to you. Only original or Creative Commons music can be public.";
 }
 
+/** Copyright strikes that make a repeat infringer, whose account is closed (lib/takedown.ts). */
+export const REPEAT_INFRINGER_STRIKES = 3;
+
+/** Whether this many strikes closes the account. */
+export function isRepeatInfringer(strikes: number): boolean {
+  return strikes >= REPEAT_INFRINGER_STRIKES;
+}
+
 // --- Creative Commons ---------------------------------------------------------------------
 
 export type CcLicense = { id: "CC BY" | "CC0"; version: string | null; url: string };

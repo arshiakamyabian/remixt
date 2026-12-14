@@ -3,9 +3,10 @@ import { z } from "zod";
 import { currentAdmin } from "@/lib/admin";
 import { closeReport } from "@/lib/reports";
 
-const schema = z.object({ action: z.enum(["resolve", "dismiss", "remove"]) });
+const schema = z.object({ action: z.enum(["resolve", "dismiss", "remove", "takedown"]) });
 
-// Close a report: dismiss it, mark it handled, or remove what was reported.
+// Close a report: dismiss it, mark it handled, remove what was reported, or take it
+// down for copyright (kept, unpublished, a strike for its owner — lib/takedown.ts).
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await currentAdmin())) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const parsed = schema.safeParse(await req.json().catch(() => null));

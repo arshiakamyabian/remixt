@@ -46,6 +46,9 @@ type AdminUser = {
   songs: number;
   remixes: number;
   admin: boolean;
+  /** Copyright takedowns against them (3 is a ban — lib/takedown.ts). */
+  strikes: number;
+  banned: boolean;
 };
 
 type AdminTrack = {
@@ -314,6 +317,22 @@ function UsersTab({ adminId, onChange }: { adminId: string; onChange: () => void
     onChange();
   }
 
+  async function ban(user: AdminUser) {
+    const action = user.banned ? "unban" : "ban";
+    if (action === "ban" && !confirm(`Ban ${user.artist_name}? They're signed out, can't sign in, and everything of theirs is made private (nothing is deleted).`)) return;
+    setBusy(user.id);
+    setError(
+      await send(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, reason: "Banned by an admin" }),
+      })
+    );
+    setBusy(null);
+    reload();
+    onChange();
+  }
+
   return (
     <div>
       <Search value={q} onChange={setQ} placeholder="Search by email or artist name…" />
@@ -335,12 +354,19 @@ function UsersTab({ adminId, onChange }: { adminId: string; onChange: () => void
               </p>
               <p className="truncate text-xs text-muted">
                 {user.email} · joined {formatDate(user.created_at)} · {user.songs} songs · {user.remixes} remixes
+                {user.strikes > 0 ? ` · ${user.strikes} copyright strike${user.strikes === 1 ? "" : "s"}` : ""}
+                {user.banned ? " · banned" : ""}
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
               <button onClick={() => setOpen(user.id)} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-hover">
                 Details
               </button>
+              {!user.admin && user.id !== adminId && (
+                <button onClick={() => ban(user)} disabled={busy === user.id} className={user.banned ? "rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-hover" : dangerButton}>
+                  {user.banned ? "Unban" : "Ban"}
+                </button>
+              )}
               {!user.admin && user.id !== adminId && (
                 <button onClick={() => remove(user)} disabled={busy === user.id} className={dangerButton}>
                   {busy === user.id ? "Deleting…" : "Delete user"}
@@ -567,7 +593,7 @@ function ReportsTab({ onChange }: { onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function close(report: AdminReport, action: "resolve" | "dismiss" | "remove") {
+  async function close(report: AdminReport, action: "resolve" | "dismiss" | "remove" | "takedown") {
     if (
       action === "remove" &&
       !confirm(
@@ -636,6 +662,16 @@ function ReportsTab({ onChange }: { onChange: () => void }) {
             </div>
             {report.status === "open" && (
               <div className="flex shrink-0 flex-wrap gap-2">
+                {report.target_href && (report.kind === "takedown" || report.reason === "copyright") && report.kind !== "comment" && (
+                  <button
+                    onClick={() => close(report, "takedown")}
+                    disabled={busy === report.id}
+                    className={dangerButton}
+                    title="Unpublish it (nothing deleted; every remix using a song goes private too) and give its uploader a strike — 3 strikes is a ban"
+                  >
+                    Take down
+                  </button>
+                )}
                 {report.target_href && (
                   <button onClick={() => close(report, "remove")} disabled={busy === report.id} className={dangerButton}>
                     Remove it

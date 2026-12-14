@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { takeDown } from "./takedown";
 import sql from "./db";
 import { deleteTracks } from "./admin";
 import { ensureSchema } from "./schema";
@@ -119,12 +120,20 @@ export async function listReports(status: Report["status"] | "all" = "open"): Pr
  * the comment, or the song with its stems — and closes every other open
  * report about the same thing.
  */
-export async function closeReport(id: string, action: "resolve" | "dismiss" | "remove") {
+export async function closeReport(id: string, action: "resolve" | "dismiss" | "remove" | "takedown") {
   await ensureSchema();
   const [report] = await sql<{ kind: ReportKind; target_id: string | null }[]>`
     SELECT kind, target_id FROM reports WHERE id = ${id}
   `;
   if (!report) return false;
+
+  // A copyright takedown: unpublished, kept, and a strike for its owner (lib/takedown.ts).
+  if (action === "takedown") {
+    if (!report.target_id || !(await takeDown(report.target_id, id))) return false;
+    await sql`UPDATE reports SET status = 'resolved', resolved_at = now() WHERE target_id = ${report.target_id} AND status = 'open'`;
+    await sql`UPDATE reports SET status = 'resolved', resolved_at = now() WHERE id = ${id}`;
+    return true;
+  }
 
   if (action === "remove" && report.target_id) {
     const target = report.target_id;

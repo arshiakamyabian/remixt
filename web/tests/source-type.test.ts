@@ -191,3 +191,12 @@ describe("ccMixter import", () => {
     assert.equal(await readCcNote(note, "u1", null), null);
   });
 });
+
+describe("repeat infringers", () => {
+  test("three takedowns make a repeat infringer", async () => {
+    const { isRepeatInfringer, REPEAT_INFRINGER_STRIKES } = await import("../src/lib/sourceType");
+    assert.equal(REPEAT_INFRINGER_STRIKES, 3);
+    assert.equal(isRepeatInfringer(2), false);
+    assert.equal(isRepeatInfringer(3), true);
+  });
+});

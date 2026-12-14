@@ -30,6 +30,22 @@ try {
   [r]=await sql`SELECT source_type,published FROM remixes WHERE id='trig-r1'`; ok(r.source_type==="commercial"&&!r.published,"a song taken down (made commercial) unpublishes remixes using it");
   await sql`INSERT INTO remixes (id,owner_id,title,published) VALUES ('trig-r2',${u},'r2',true)`;
   [r]=await sql`SELECT published FROM remixes WHERE id='trig-r2'`; ok(!r.published,"an empty/unverified remix can't be inserted as published");
+  // Takedowns (lib/takedown.ts does the same): a strike each, a ban at three, nothing deleted.
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS sessions_valid_from TIMESTAMPTZ`;
+  for (let n = 1; n <= 3; n++) {
+    await sql`UPDATE tracks SET source_type = 'commercial', visibility = 'private', taken_down_at = now() WHERE id = 'trig-cc'`;
+    const [s] = await sql`UPDATE users SET copyright_strikes = copyright_strikes + 1 WHERE id = ${u} RETURNING copyright_strikes`;
+    if (s.copyright_strikes >= 3) {
+      await sql`UPDATE users SET banned_at = now(), sessions_valid_from = '9999-01-01' WHERE id = ${u}`;
+      await sql`UPDATE tracks SET visibility = 'private' WHERE owner_id = ${u} AND visibility = 'public'`;
+    }
+  }
+  const [after] = await sql`SELECT copyright_strikes, banned_at IS NOT NULL AS banned FROM users WHERE id = ${u}`;
+  ok(after.copyright_strikes === 3 && after.banned, "three takedowns ban the uploader");
+  const [kept] = await sql`SELECT COUNT(*)::int AS n FROM tracks WHERE owner_id = ${u}`;
+  ok(kept.n === 3, "taken-down songs are kept, not deleted");
+  const [pub] = await sql`SELECT COUNT(*)::int AS n FROM tracks WHERE owner_id = ${u} AND visibility = 'public'`;
+  ok(pub.n === 0, "nothing of a banned uploader stays public");
   if (process.exitCode) console.log("Some checks failed.");
 } finally {
   await sql`DELETE FROM users WHERE id=${u}`; await sql.end();

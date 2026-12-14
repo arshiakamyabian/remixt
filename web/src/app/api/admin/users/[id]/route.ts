@@ -4,6 +4,8 @@ import sql from "@/lib/db";
 import { memberActivity } from "@/lib/analyticsStore";
 import { problemsOfUser } from "@/lib/feedbackStore";
 import { formatMoney } from "@/lib/monetize/policy";
+import { banUser, unbanUser } from "@/lib/takedown";
+import { z } from "zod";
 
 // GET: everything about one member, for Admin → Users (admin only): who they
 // are, what they made and shared, their money, and their trail on the site
@@ -75,4 +77,20 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const songs = await deleteTracks(tracks.map((t) => t.id));
   await sql`DELETE FROM users WHERE id = ${id}`;
   return NextResponse.json({ ok: true, songs });
+}
+
+const banSchema = z.object({ action: z.enum(["ban", "unban"]), reason: z.string().max(500).optional() });
+
+// PATCH { action: "ban" | "unban", reason? }: closes an account (signed out, can't sign in, nothing
+// of theirs public) or reopens it — the repeat-infringer policy by hand (lib/takedown.ts).
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const admin = await currentAdmin();
+  if (!admin) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const { id } = await params;
+  const parsed = banSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  if (id === admin.id) return NextResponse.json({ error: "You can't ban yourself" }, { status: 400 });
+  const ok = parsed.data.action === "ban" ? await banUser(id, parsed.data.reason ?? "Banned by an admin") : await unbanUser(id);
+  if (!ok) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ ok: true });
 }
