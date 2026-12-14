@@ -6,7 +6,7 @@ import ToolCards from "@/components/landing/ToolCards";
 import { getCurrentUser } from "@/lib/auth";
 import { JsonLd, breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
 import { SITE_NAME, absoluteUrl } from "@/lib/site";
-import { TOOL_LOCALES, toolLanguages, toolPage, toolPath, toolsHubPath, type ToolLocale, type ToolPage } from "@/lib/tools";
+import { TOOL_LOCALES, toolPage, toolPath, toolsHubPath, type ToolLocale, type ToolPage } from "@/lib/tools";
 import AdCard from "@/components/ads/AdCard";
 import ToolWorkbench from "./ToolWorkbench";
 import KeyBpmFinder from "./KeyBpmFinder";
@@ -27,7 +27,6 @@ export function toolMetadata(slug: string, locale: ToolLocale): Metadata {
     title: tool.title,
     description: tool.description,
     path: toolPath(tool.slug, locale),
-    languages: toolLanguages(tool.slug),
     locale: TOOL_UI[locale].ogLocale,
   });
 }

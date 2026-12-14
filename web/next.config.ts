@@ -3,6 +3,7 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import fs from "fs";
 import path from "path";
 import { ISOLATED_ROOTS } from "./src/lib/isolation";
+import { noindexHeaderSources } from "./src/lib/indexing";
 
 // Hosts that ../share.sh can put in front of the dev server. Without these the
 // dev server treats tunnelled requests as cross-origin and blocks /_next/*.
@@ -57,6 +58,8 @@ const nextConfig = (phase: string): NextConfig => ({
           { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(self), usb=(), interest-cohort=()" },
         ],
       },
+      // Private and account pages, and the partly translated Persian ones, stay out of search (lib/indexing.ts).
+      ...noindexHeaderSources().map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] })),
       // No other site may frame Remixt (clickjacking: a hidden "Delete" or "Pay" under a decoy) —
       // except the pages made to be embedded: /embed/<remix>, a station's /embed and /broadcast.
       {

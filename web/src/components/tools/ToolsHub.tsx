@@ -4,7 +4,7 @@ import ToolCards from "@/components/landing/ToolCards";
 import { LanguageLinks } from "@/components/tools/ToolPageView";
 import { JsonLd, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site";
-import { toolLanguages, toolPages, toolPath, toolsHubPath, type ToolLocale } from "@/lib/tools";
+import { toolPages, toolPath, toolsHubPath, type ToolLocale } from "@/lib/tools";
 import { TOOL_UI } from "@/lib/toolsUi";
 
 // The list of every tool (/tools, /fa/tools), in any language.
@@ -15,7 +15,6 @@ export function toolsHubMetadata(locale: ToolLocale): Metadata {
     title: hub.title,
     description: hub.description,
     path: toolsHubPath(locale),
-    languages: toolLanguages(),
     locale: ogLocale,
   });
 }
