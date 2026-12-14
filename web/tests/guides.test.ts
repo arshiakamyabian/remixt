@@ -35,11 +35,24 @@ describe("guides: what a search result shows", () => {
     for (const g of GUIDES) {
       assert.ok(g.sections.length >= 3, `${g.slug}: sections`);
       assert.ok(g.faq.length >= 2, `${g.slug}: questions`);
-      const words = [g.lead, ...g.sections.flatMap((s) => [...s.paragraphs, ...(s.steps ?? []).map((x) => x.text)])].join(" ").split(/\s+/).length;
-      assert.ok(words >= 350, `${g.slug}: only ${words} words — too thin to answer the question`);
+      const words = [
+        g.lead,
+        ...g.sections.flatMap((s) => [s.heading, ...s.paragraphs, ...(s.steps ?? []).flatMap((x) => [x.name, x.text])]),
+        ...g.faq.flatMap((f) => [f.q, f.a]),
+      ].join(" ").split(/\s+/).filter(Boolean).length;
+      assert.ok(words >= 1200, `${g.slug}: only ${words} words — a guide needs 1,200+`);
+      assert.match(g.published, /^\d{4}-\d{2}-\d{2}$/);
       assert.match(g.updated, /^\d{4}-\d{2}-\d{2}$/);
+      assert.ok(g.updated >= g.published, `${g.slug}: updated before it was published`);
+      assert.ok(g.sections.some((s) => /common mistakes/i.test(s.heading)), `${g.slug}: no common mistakes section`);
       assert.ok(g.minutes >= Math.floor(words / 250), `${g.slug}: says ${g.minutes} min for ${words} words`);
     }
+  });
+});
+
+describe("tool pages: their chosen guides exist", () => {
+  test("every guide a tool page picks is a real guide", () => {
+    for (const t of TOOL_PAGES) for (const slug of t.guides ?? []) assert.ok(guide(slug), `${t.slug} → unknown guide ${slug}`);
   });
 });
 
@@ -67,7 +80,12 @@ describe("guides: links", () => {
   });
 
   test("the content map's questions each have their guide", () => {
-    const want = ["how-to-make-a-remix", "how-to-isolate-vocals", "how-to-create-an-acapella", "how-to-dj-with-stems", "how-to-match-bpm", "how-to-match-keys", "how-to-make-a-mashup", "how-to-use-stems-in-a-daw"];
+    const want = [
+      "how-to-make-a-remix", "how-to-isolate-vocals", "how-to-create-an-acapella", "how-to-dj-with-stems", "how-to-match-bpm", "how-to-match-keys",
+      "how-to-make-a-mashup", "how-to-use-stems-in-a-daw", "what-is-ai-stem-separation", "best-audio-formats-for-stem-splitting",
+      "camelot-wheel-explained", "remove-vocals-from-live-recordings", "how-to-remix-legally", "eq-basics-for-mashups",
+      "remix-arrangement-structure", "dj-transitions-with-stems",
+    ];
     assert.deepEqual(GUIDES.map((g) => g.slug).sort(), [...want].sort());
   });
 });

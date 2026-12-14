@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import AdsenseScript from "@/components/ads/AdsenseScript";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronRight, Clock, ListOrdered, Wand2 } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock, ListOrdered } from "lucide-react";
 import GuideCards from "@/components/guides/GuideCards";
 import ToolCards from "@/components/landing/ToolCards";
 import { JsonLd, breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
 import { SITE_CREATOR, SITE_NAME, absoluteUrl } from "@/lib/site";
 import { GUIDES, GUIDES_PATH, guide, guidePath } from "@/lib/guides";
-import { toolPage, toolPath } from "@/lib/tools";
+import { toolPage } from "@/lib/tools";
 import AdCard from "@/components/ads/AdCard";
 
 // One guide (lib/guides.ts). Every slug is known at build time; any other is a 404.
@@ -24,6 +24,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return pageMetadata({ title: g.title, description: g.description, path: guidePath(g.slug), type: "article" });
 }
 
+/** "2026-12-14" → "14 December 2026". */
+const longDate = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 /** "how-to-…#match-them": an id for a section heading. */
 const anchor = (heading: string) =>
   heading
@@ -36,7 +40,6 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   const g = guide((await params).slug);
   if (!g) notFound();
   const tools = g.tools.map((slug) => toolPage(slug)).filter((t) => t !== undefined);
-  const main = tools[0];
   const related = g.related.map(guide).filter((x) => x !== undefined);
   const url = absoluteUrl(guidePath(g.slug));
 
@@ -54,7 +57,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             inLanguage: "en",
             url,
             mainEntityOfPage: url,
-            datePublished: g.updated,
+            datePublished: g.published,
             dateModified: g.updated,
             author: { "@type": "Person", name: SITE_CREATOR.name, url: SITE_CREATOR.url },
             publisher: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
@@ -95,15 +98,18 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
               <Clock className="h-4 w-4" aria-hidden /> {g.minutes} min read
             </span>
             <span>
-              Updated <time dateTime={g.updated}>{new Date(`${g.updated}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time>
+              By{" "}
+              <a href={SITE_CREATOR.url} rel="author" className="font-medium text-foreground hover:underline">
+                {SITE_CREATOR.name}
+              </a>
             </span>
-            {main && (
-              <Link
-                href={`${toolPath(main.slug)}#try`}
-                className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 font-semibold text-white shadow-[0_0_24px_-6px_var(--brand)]"
-              >
-                <Wand2 className="h-4 w-4" aria-hidden /> Try the {main.name.toLowerCase()}
-              </Link>
+            <span>
+              Published <time dateTime={g.published}>{longDate(g.published)}</time>
+            </span>
+            {g.updated !== g.published && (
+              <span>
+                Updated <time dateTime={g.updated}>{longDate(g.updated)}</time>
+              </span>
             )}
           </div>
         </div>
@@ -144,6 +150,25 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
               </div>
             </section>
           )}
+
+          <section aria-labelledby="author" className="mb-10 flex gap-4 rounded-2xl border border-border bg-surface p-5">
+            <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-bold text-white">
+              {SITE_CREATOR.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
+            </span>
+            <div>
+              <h2 id="author" className="font-semibold">
+                Written by{" "}
+                <a href={SITE_CREATOR.url} rel="author" className="hover:underline">
+                  {SITE_CREATOR.name}
+                </a>
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Musician and developer, and the builder of {SITE_NAME}: a browser studio for splitting songs into stems and remixing them. These
+                guides come from everyday work with it — splitting, matching, arranging and mixing. Questions or corrections are welcome
+                on the <Link href="/contact" className="text-brand-strong underline">contact page</Link>.
+              </p>
+            </div>
+          </section>
 
           <section aria-labelledby="questions">
             <h2 id="questions" className="text-xl font-bold tracking-tight sm:text-2xl">Questions</h2>
