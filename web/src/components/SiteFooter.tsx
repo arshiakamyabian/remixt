@@ -42,16 +42,27 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
   {
     heading: SITE_NAME,
     links: [
+      { href: "/about", label: "About" },
+      { href: "/contact", label: "Contact" },
       { href: "/signup", label: "Create a free account" },
       { href: "#feedback", label: "Send feedback" },
       { href: "/plus", label: "Remixt Plus" },
       { href: "/earnings", label: "Earn from your remixes" },
       { href: "/advertise", label: "Advertise" },
-      { href: "/takedown", label: "Copyright & takedowns" },
+      { href: "/takedown", label: "Copyright & Takedown" },
       { href: "/privacy", label: "Privacy" },
       { href: "/terms", label: "Terms" },
     ],
   },
+];
+
+// On every page with a footer, in its bottom line.
+const LEGAL = [
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+  { href: "/takedown", label: "Copyright & Takedown" },
 ];
 
 export default function SiteFooter() {
@@ -142,6 +153,13 @@ export default function SiteFooter() {
           <p>
             © {new Date().getFullYear()} {SITE_NAME} · Songs are split on your own device
           </p>
+          <nav aria-label="Site information" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {LEGAL.map((l) => (
+              <Link key={l.href} href={l.href} className="hover:text-foreground hover:underline">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
           <p className="flex items-center gap-3">
             <Link href="/" hrefLang="en" className="hover:text-foreground hover:underline">English</Link>
             <Link href="/fa/tools" hrefLang="fa" lang="fa" className="hover:text-foreground hover:underline">فارسی</Link>

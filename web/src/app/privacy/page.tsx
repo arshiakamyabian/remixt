@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
 import { getSettings } from "@/lib/settings/server";
+import { CONTACT_EMAIL, RESPONSE_TIME } from "@/lib/contact";
 import { SITE_NAME } from "@/lib/site";
 
 export const metadata = pageMetadata({
@@ -13,15 +14,13 @@ export const metadata = pageMetadata({
 // lib/auth, the ad networks in lib/monetize/network). Change it when they change.
 export default async function PrivacyPage() {
   const { network, features } = await getSettings();
-  // AdSense counts as soon as its script is on the page — layout.tsx loads it
-  // whenever a publisher id is set (needed for the site review), before ad
-  // spots are switched on — and Google's policy requires saying so here.
-  const adsenseOnPage = network.adsense || /^ca-pub-\d+$/.test(network.adsenseClient);
-  const networks = [adsenseOnPage && "Google AdSense", network.other && (network.otherName || "an advertising network")].filter(Boolean) as string[];
+  // AdSense loads on the pages ads may appear on (lib/adPages.ts) whatever
+  // the settings say (the site review needs it), so it is always named here.
+  const networks = ["Google AdSense", network.other && (network.otherName || "an advertising network")].filter(Boolean) as string[];
   return (
     <article className="prose-legal mx-auto w-full max-w-3xl px-4 py-10 text-sm leading-relaxed sm:px-6 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:ps-5">
       <h1 className="text-2xl font-bold">Privacy policy</h1>
-      <p className="text-muted">Last changed 25 November 2026.</p>
+      <p className="text-muted">Last changed 14 December 2026.</p>
 
       <h2>Songs you split</h2>
       <p>
@@ -83,12 +82,34 @@ export default async function PrivacyPage() {
       )}
       <p>Remixt Plus members see no ads.</p>
 
+      <h2>Cookies</h2>
+      <ul>
+        <li>
+          <code>remix_session</code>: keeps you signed in. Strictly necessary; set only when you sign in.
+        </li>
+        <li>Settings such as your theme and Studio preferences are kept in your browser&apos;s local storage, not sent to us.</li>
+        <li>
+          On the pages that show Google ads (the home page, tools, guides, About, Contact, and public remix and artist pages), Google and its
+          partners may set advertising cookies, as described above. No ad cookies are set on the Studio, your library, upload, sign-in or
+          earnings pages, which show no ads.
+        </li>
+      </ul>
+      <p>
+        You can block or delete cookies in your browser&apos;s settings; the site works without advertising cookies, but you need the session cookie
+        to stay signed in.
+      </p>
+
       <h2>Who else handles your data</h2>
       <ul>
         <li>Hosting, storage and delivery: Cloudflare and Vercel; the database: a managed Postgres provider.</li>
         <li>Payments for Plus: Stripe or PayPal handle your card or account; we never see card numbers.</li>
         <li>Email (confirming your address, resetting a password): Resend.</li>
         <li>The Studio&apos;s AI helper: what you ask it, and a description of your mix, are sent to the AI provider through OpenRouter.</li>
+        <li>
+          Audio fingerprinting (checking whether an upload is a commercial release): ACRCloud or AudD receive a 12-second clip of the song, not your
+          name or email.
+        </li>
+        <li>Google AdSense: serves ads and measures them on the pages listed above.</li>
         <li>Lyrics and song covers are looked up from public catalogues by song name; nothing about you is sent.</li>
       </ul>
       <p>We don&apos;t sell your personal data.</p>
@@ -97,11 +118,15 @@ export default async function PrivacyPage() {
       <ul>
         <li>Delete a song or remix at any time from the Studio or your library.</li>
         <li>
-          To get a copy of your data, correct it, or delete your account and everything in it, write to us through the{" "}
+          To get a copy of your data, correct it, or delete your account and everything in it, write to{" "}
+          <a href={`mailto:${CONTACT_EMAIL}`} className="text-brand-strong underline">
+            {CONTACT_EMAIL}
+          </a>{" "}
+          or use the{" "}
           <a href="#feedback" className="text-brand-strong underline">
             Feedback box
           </a>{" "}
-          while signed in. We answer within 30 days.
+          while signed in. We reply {RESPONSE_TIME.split(" (")[0]} and complete requests within 30 days.
         </li>
         <li>
           Copyright questions: see <Link href="/takedown" className="text-brand-strong underline">Copyright &amp; takedowns</Link>.
