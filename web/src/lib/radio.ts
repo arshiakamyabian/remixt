@@ -334,7 +334,7 @@ async function songItems({ ids, search, limit = 200 }: { ids?: string[]; search?
     FROM tracks
     JOIN users ON users.id = tracks.owner_id
     JOIN stems ON stems.track_id = tracks.id AND stems.kind = 'vocals'
-    WHERE tracks.status = 'ready' AND tracks.visibility = 'public' AND tracks.source_type IN ('original', 'cc') AND tracks.duration >= ${MIN_SECONDS}
+    WHERE tracks.status = 'ready' AND tracks.visibility = 'public' AND tracks.duration >= ${MIN_SECONDS}
       ${ids ? sql`AND tracks.id IN ${sql(ids.length ? ids : [""])}` : sql``}
       ${like ? sql`AND (tracks.title ILIKE ${like} OR users.artist_name ILIKE ${like})` : sql``}
     ORDER BY tracks.created_at DESC
@@ -425,7 +425,7 @@ export async function findItem(kind: RadioKind, id: string): Promise<RadioItem |
 export async function playPayload(kind: RadioKind, id: string) {
   if (kind === "remix") {
     await ensureSourceTypes();
-    const remix = (await sql`SELECT id, title, published, project_json FROM remixes WHERE id = ${id} AND published AND source_type IN ('original', 'cc')`)[0];
+    const remix = (await sql`SELECT id, title, published, project_json FROM remixes WHERE id = ${id} AND published`)[0];
     if (!remix) return null;
     const lanes = await sql`
       SELECT remix_lanes.*, stems.kind, stems.peaks_json,
@@ -447,7 +447,7 @@ export async function playPayload(kind: RadioKind, id: string) {
            CASE WHEN tracks.source_type = 'cc' THEN tracks.cc_artist || ' · ' || tracks.cc_license ELSE users.artist_name END AS stem_artist_name,
            (tracks.analysis_json->>'loudnessDb')::float AS loudness_db
     FROM stems JOIN tracks ON tracks.id = stems.track_id JOIN users ON users.id = tracks.owner_id
-    WHERE tracks.id = ${id} AND tracks.status = 'ready' AND tracks.visibility = 'public' AND tracks.source_type IN ('original', 'cc')
+    WHERE tracks.id = ${id} AND tracks.status = 'ready' AND tracks.visibility = 'public'
   `;
   if (!stems.length) return null;
   // The vocal with the whole beat; parts (drums, bass, melody) only when there's no whole beat.

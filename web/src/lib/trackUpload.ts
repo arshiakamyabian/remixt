@@ -8,7 +8,9 @@ import { STEM_KINDS, type StemKind } from "./stemKinds";
 import { parseTrackAnalysis } from "./trackAnalysis";
 import { readOutcome } from "./fingerprint";
 import { readCcNote, type CcSong } from "./ccImport";
-import { decideUploadSource, trackVisibility, type FingerprintMatch, type SourceType } from "./sourceType";
+import { isBanned } from "./takedown";
+import { UPLOAD_BLOCKED_MESSAGE } from "./uploadBlocked";
+import { decideUploadSource, type FingerprintMatch, type SourceType } from "./sourceType";
 import { ensureSourceTypes, stemSourceType } from "./sourceTypeStore";
 
 // Songs are split in a browser — the uploader's own, or a helper's for a
@@ -59,8 +61,8 @@ export type SplitTrack = z.infer<typeof splitTrackSchema>;
  * Where a new song's music comes from (lib/sourceType.ts): a take sung in
  * the Studio is its singer's own; a stem split again is what its song was;
  * anything else is what the fingerprint check and the uploader's rights
- * statement make it — "commercial" (private) unless no release matched and
- * they confirmed they own it.
+ * statement make it — "original" only when no release matched and they
+ * confirmed they own it ("commercial" on a match, otherwise "unverified").
  */
 export async function sourceOfUpload(
   ownerId: string,
@@ -70,7 +72,7 @@ export async function sourceOfUpload(
     const cc = await readCcNote(data.ccNote, ownerId, data.sourceHash);
     if (cc) return { type: "cc", match: null, checked: false, cc };
   }
-  if (data.recording) return { type: data.rightsConfirmed ? "original" : "commercial", match: null, checked: false };
+  if (data.recording) return { type: data.rightsConfirmed ? "original" : "unverified", match: null, checked: false };
   if (data.fromStemId) return { type: await stemSourceType(data.fromStemId), match: null, checked: false };
   const outcome = data.sourceHash ? await readOutcome(data.fingerprintNote, { userId: ownerId, songHash: data.sourceHash }) : null;
   return { type: decideUploadSource(outcome, data.rightsConfirmed), match: outcome?.result === "match" ? outcome.match : null, checked: !!outcome };
@@ -87,6 +89,8 @@ export async function createTrackForUpload(
 ): Promise<{ id: string; uploads: Record<string, UploadTarget>; sourceType: SourceType; match: FingerprintMatch | null } | { error: string }> {
   if (!data.recording && !data.beatPeaks) return { error: "A split song needs its beat" };
   await ensureSourceTypes();
+  // A repeat copyright infringer can't upload any more (lib/takedown.ts).
+  if (await isBanned(ownerId)) return { error: UPLOAD_BLOCKED_MESSAGE };
   const source = await sourceOfUpload(ownerId, data);
   const tags = normaliseTags(data.tags);
   const trackId = randomUUID();
@@ -110,7 +114,6 @@ export async function createTrackForUpload(
     // original_url stays empty: the original isn't kept.
     // A take recorded in the booth is private to its singer until they share it, as is a
     // song brought into the Studio to sing over.
-    // Public only when its music may be (original or Creative Commons) and its owner wants it so.
     await tx`
       INSERT INTO tracks (id, owner_id, title, original_filename, status, duration, bpm, original_url,
                           tags, rights_confirmed_at, rights_confirmed_by, visibility, source_hash, analysis_json, music_key,
@@ -118,7 +121,7 @@ export async function createTrackForUpload(
                           cc_license, cc_license_url, cc_artist, cc_source_url, song_artist)
       VALUES (${trackId}, ${ownerId}, ${data.title}, ${data.filename}, 'processing', ${data.duration}, ${data.bpm}, '',
               ${tags}, ${data.rightsConfirmed ? new Date() : null}, ${data.rightsConfirmed ? ownerId : null},
-              ${trackVisibility(source.type, data.recording || data.private)}, ${data.sourceHash ?? null},
+              ${data.recording || data.private ? "private" : "public"}, ${data.sourceHash ?? null},
               ${analysis ? tx.json(analysis) : null}, ${analysis?.key ?? null},
               ${source.type}, ${source.match ? tx.json(source.match) : null}, ${source.checked ? new Date() : null},
               ${source.cc?.license ?? null}, ${source.cc?.licenseUrl ?? null}, ${source.cc?.artist ?? null}, ${source.cc?.sourceUrl ?? null},

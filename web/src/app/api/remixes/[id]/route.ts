@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
 import { needsVerifiedEmail } from "@/lib/needsVerified";
+import { uploadBlocked } from "@/lib/uploadBlocked";
 import sql from "@/lib/db";
 import { notifyRemixCreated } from "@/lib/notifications";
 import { ensureSchema } from "@/lib/schema";
@@ -11,8 +12,6 @@ import { normaliseTags } from "@/lib/tags";
 import { askToPublish, stillWaiting, wasAsked } from "@/lib/publishConsent";
 import { waitingMessage } from "@/lib/songPrivacy";
 import { trackServer } from "@/lib/analyticsStore";
-import { isPublishable, notPublishableMessage } from "@/lib/sourceType";
-import { remixSourceType } from "@/lib/sourceTypeStore";
 
 export async function GET(
   _req: NextRequest,
@@ -81,11 +80,8 @@ export async function PATCH(
 
   const { title, published, askAgain } = parsed.data;
   if (published && !remix.published) {
-    // Only remixes of original or Creative Commons music can be public (lib/sourceType.ts).
-    const sourceType = await remixSourceType(id);
-    if (!isPublishable(sourceType)) {
-      return NextResponse.json({ error: notPublishableMessage(sourceType), sourceType, private: true }, { status: 409 });
-    }
+    const banned = await uploadBlocked(user.id);
+    if (banned) return banned;
     const unconfirmed = await needsVerifiedEmail(user.id);
     if (unconfirmed) return unconfirmed;
     const blocked = await blockedSongsInRemix(id);

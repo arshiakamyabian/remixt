@@ -2,27 +2,23 @@
 //
 // Taking something down never deletes it: a song is marked commercial
 // (claimed by its rights holder) and made private — which makes every
-// remix using it private too (migration 001's triggers) — and a remix is
-// unpublished. Its uploader gets a strike; at REPEAT_INFRINGER_STRIKES
-// strikes they are banned: signed out everywhere, unable to sign in, and
-// everything they made public is made private. An admin can lift a ban.
+// remix using it is unpublished too — and a remix is unpublished. Its
+// uploader gets a strike; at REPEAT_INFRINGER_STRIKES strikes they are
+// banned from uploading and publishing: they can still sign in and use
+// their library, but everything they made public is made private and they
+// can't upload or publish again (lib/uploadBlocked.ts). An admin can lift it.
 
 import type { TransactionSql } from "postgres";
 import sql from "./db";
-import { ensureEmailSchema } from "./emailTokens";
 import { ensureSourceTypes } from "./sourceTypeStore";
 
-/** Bans write sessions_valid_from (lib/emailTokens.ts) and the strike columns (migration 001). */
+/** The strike and ban columns (migration 001). */
 async function ensureColumns() {
   await ensureSourceTypes();
-  await ensureEmailSchema();
 }
 
 import { isRepeatInfringer } from "./sourceType";
 export { isRepeatInfringer, REPEAT_INFRINGER_STRIKES } from "./sourceType";
-
-/** A ban's "sessions valid from": far in the future, so no session (old or new) is valid. */
-const BANNED_SESSIONS_FROM = new Date("9999-01-01T00:00:00Z");
 
 export type TakedownResult = { kind: "track" | "remix"; ownerId: string; strikes: number; banned: boolean } | null;
 
@@ -38,6 +34,10 @@ export async function takeDown(targetId: string, reportId: string | null): Promi
     if (track) {
       kind = "track";
       ownerId = track.owner_id;
+      // Every remix that uses the song comes down with it.
+      await tx`
+        UPDATE remixes SET published = false, updated_at = now()
+        WHERE published AND id IN (SELECT rl.remix_id FROM remix_lanes rl JOIN stems s ON s.id = rl.stem_id WHERE s.track_id = ${targetId})`;
     } else {
       const [remix] = await tx<{ owner_id: string }[]>`
         UPDATE remixes SET published = false, updated_at = now() WHERE id = ${targetId} RETURNING owner_id`;
@@ -58,12 +58,12 @@ export async function takeDown(targetId: string, reportId: string | null): Promi
 type Tx = TransactionSql<{}>;
 
 async function banWith(tx: Tx, userId: string, reason: string) {
-  await tx`UPDATE users SET banned_at = COALESCE(banned_at, now()), ban_reason = ${reason}, sessions_valid_from = ${BANNED_SESSIONS_FROM} WHERE id = ${userId}`;
+  await tx`UPDATE users SET banned_at = COALESCE(banned_at, now()), ban_reason = ${reason} WHERE id = ${userId}`;
   await tx`UPDATE remixes SET published = false, updated_at = now() WHERE owner_id = ${userId} AND published`;
   await tx`UPDATE tracks SET visibility = 'private' WHERE owner_id = ${userId} AND visibility = 'public'`;
 }
 
-/** Bans an account (an admin's decision): signed out, can't sign in, nothing of theirs public. */
+/** Bans an account from uploading and publishing (an admin's decision); nothing of theirs stays public. */
 export async function banUser(userId: string, reason: string): Promise<boolean> {
   await ensureColumns();
   return sql.begin(async (tx) => {
@@ -74,14 +74,14 @@ export async function banUser(userId: string, reason: string): Promise<boolean> 
   });
 }
 
-/** Lifts a ban: they can sign in again (their things stay private until they publish them again). */
+/** Lifts a ban: they can upload and publish again (their things stay private until they publish them again). */
 export async function unbanUser(userId: string): Promise<boolean> {
   await ensureColumns();
-  const rows = await sql`UPDATE users SET banned_at = NULL, ban_reason = NULL, sessions_valid_from = now() WHERE id = ${userId} RETURNING id`;
+  const rows = await sql`UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = ${userId} RETURNING id`;
   return rows.length > 0;
 }
 
-/** Whether an account is banned (for the sign-in form's message). */
+/** Whether an account is banned from uploading and publishing. */
 export async function isBanned(userId: string): Promise<boolean> {
   await ensureColumns();
   const [row] = await sql<{ banned: boolean }[]>`SELECT banned_at IS NOT NULL AS banned FROM users WHERE id = ${userId}`;

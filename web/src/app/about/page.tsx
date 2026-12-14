@@ -69,15 +69,15 @@ export default async function AboutPage() {
 
       <h2>How copyright is handled</h2>
       <p>
-        You can split any song for your own practice, but only music that may be shared is ever made public. Every upload is checked: a short clip
-        is compared against a commercial music catalogue by an audio fingerprinting service. Songs that match a commercial release, or that can&apos;t
-        be checked, stay private — playable and downloadable by their uploader only, never listed, broadcast on the radio or shown next to ads.
+        You can split any song, but only music that may be shared ever earns. Every upload is checked: a short clip is compared against a
+        commercial music catalogue by an audio fingerprinting service. Songs that match a commercial release, or that can&apos;t be checked, are
+        marked as such — their pages never show ads, earn no royalties and aren&apos;t offered to search engines.
       </p>
       <p>
-        Public remixes may use only two kinds of music: original songs whose uploader confirms they own the rights, and Creative Commons songs
+        Remixes that earn may use only two kinds of music: original songs whose uploader confirms they own the rights, and Creative Commons songs
         under CC BY or CC0, which are credited with their artist, licence and source on every page that plays them. Rights holders can ask for
         anything to be removed through the <Link href="/takedown" className="text-brand-strong underline">copyright &amp; takedown page</Link>; we
-        act on valid notices quickly, and accounts that repeatedly upload music they have no right to use are closed.
+        act on valid notices quickly, and accounts that repeatedly upload music they have no right to use lose the ability to upload and publish.
       </p>
 
       <h2>Get in touch</h2>

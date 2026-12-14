@@ -29,7 +29,7 @@ export const TOOL_MORE: Record<string, ToolMore> = {
       {
         heading: "What the vocal remover can't do",
         paragraphs: [
-          "Separation is an estimate, not an undo button. Long reverb tails, doubled vocals panned wide, vocoders and vocal chops used as instruments can leave traces. Songs longer than 15 minutes have to be trimmed first. Removing the voice doesn't change who owns the music: an instrumental of a commercial song is for your own use and stays private on Remixt.",
+          "Separation is an estimate, not an undo button. Long reverb tails, doubled vocals panned wide, vocoders and vocal chops used as instruments can leave traces. Songs longer than 15 minutes have to be trimmed first. Removing the voice doesn't change who owns the music: an instrumental of a commercial song belongs to its owners, and on Remixt it never earns.",
         ],
       },
     ],
@@ -53,7 +53,7 @@ export const TOOL_MORE: Record<string, ToolMore> = {
       {
         heading: "What the acapella extractor can't do",
         paragraphs: [
-          "Backing vocals and harmonies come out together with the lead: the splitter doesn't separate one singer from another. Reverb and delay baked into the original mix stay on the voice. An acapella of a commercial release is for private practice; only acapellas of your own songs or Creative Commons songs can go into a public remix.",
+          "Backing vocals and harmonies come out together with the lead: the splitter doesn't separate one singer from another. Reverb and delay baked into the original mix stay on the voice. An acapella of a commercial release still belongs to its owners; only acapellas of your own songs or Creative Commons songs can go into a remix that earns.",
         ],
       },
     ],
@@ -161,7 +161,7 @@ export const TOOL_MORE: Record<string, ToolMore> = {
       {
         heading: "What the drum remover can't do",
         paragraphs: [
-          "Percussion that plays a melody, like a tuned tom pattern or a timpani roll, may be partly left in. Very compressed masters can leave a faint 'pumping' in the other instruments where the drums used to duck them. A drumless track of a commercial song is for your own practice and stays private on Remixt.",
+          "Percussion that plays a melody, like a tuned tom pattern or a timpani roll, may be partly left in. Very compressed masters can leave a faint 'pumping' in the other instruments where the drums used to duck them. A drumless track of a commercial song is still the owners' recording, and on Remixt it never earns.",
         ],
       },
     ],
@@ -221,7 +221,7 @@ export const TOOL_MORE: Record<string, ToolMore> = {
       {
         heading: "What the mashup maker can't do",
         paragraphs: [
-          "Tempo and key matching gets songs close, but songs with a drifting tempo (played live, without a click) can drift apart. Large key changes make voices sound processed. Mashups that use commercial releases are for your own listening and stay private; to publish one, use your own songs or Creative Commons songs.",
+          "Tempo and key matching gets songs close, but songs with a drifting tempo (played live, without a click) can drift apart. Large key changes make voices sound processed. Mashups that use commercial releases never show ads or earn; to earn from one, use your own songs or Creative Commons songs.",
         ],
       },
     ],
@@ -250,7 +250,7 @@ export const TOOL_MORE: Record<string, ToolMore> = {
       {
         heading: "What the remix maker can't do",
         paragraphs: [
-          "The Studio is made for remixing stems, not for recording a full band or writing orchestral scores. Remixes made from commercial releases stay private: you can play and download them, but they can't be published, shown in the remixes list or played on the radio.",
+          "The Studio is made for remixing stems, not for recording a full band or writing orchestral scores. Remixes made from commercial releases never show ads, earn nothing and aren't offered to search engines, and their rights holders can have them taken down.",
         ],
       },
     ],

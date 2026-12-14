@@ -1,4 +1,5 @@
 import { needsVerifiedEmail } from "@/lib/needsVerified";
+import { uploadBlocked } from "@/lib/uploadBlocked";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { blockedMessage, blockedSongs } from "@/lib/monetize/adStore";
@@ -13,7 +14,6 @@ import { MAX_AUTOMATION_POINTS } from "@/lib/client/automationPatterns";
 import { askToPublish, songsOfStems } from "@/lib/publishConsent";
 import { waitingFor, waitingMessage } from "@/lib/songPrivacy";
 import { trackServer } from "@/lib/analyticsStore";
-import { isPublishable, notPublishableMessage } from "@/lib/sourceType";
 import { sourceTypeOfStems } from "@/lib/sourceTypeStore";
 
 // The lane effect rack and the project mix settings are stored as JSON
@@ -198,6 +198,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "One or more stems no longer exist" }, { status: 400 });
   }
 
+  // A repeat copyright infringer can't publish (lib/takedown.ts).
+  if (published) {
+    const banned = await uploadBlocked(user.id);
+    if (banned) return banned;
+  }
   // A song whose artist chose Block can't be in a public remix (lib/monetize/adStore.ts).
   const heard = lanes.filter((l) => !l.muted).map((l) => l.stemId);
   if (published) {
@@ -208,18 +213,16 @@ export async function POST(req: NextRequest) {
   const waiting = published ? waitingFor(await songsOfStems(heard), user.id, new Map()) : [];
   // Not confirmed their email yet: kept as a draft, published once they have (from the remix's page).
   const unconfirmed = published ? await needsVerifiedEmail(user.id) : null;
-  // Only remixes of original or Creative Commons music can be public (lib/sourceType.ts);
-  // any other is saved private to its maker, playable and downloadable by them.
+  // Where its music comes from decides ads and search listing, not whether it can be public (lib/sourceType.ts).
   const sourceType = await sourceTypeOfStems(stemIds);
-  const restricted = published && !isPublishable(sourceType);
-  const publishNow = published && !restricted && waiting.length === 0 && !unconfirmed;
+  const publishNow = published && waiting.length === 0 && !unconfirmed;
 
   const remixId = randomUUID();
   await sql.begin(async (tx) => {
     await tx`
       INSERT INTO remixes (id, owner_id, title, published, project_json, tags, parent_id, challenge_id, source_type)
       VALUES (${remixId}, ${user.id}, ${title}, ${publishNow}, ${JSON.stringify(project)},
-              ${tags}, ${parent?.id ?? null}, ${restricted ? null : (challenge?.id ?? null)}, ${sourceType})
+              ${tags}, ${parent?.id ?? null}, ${challenge?.id ?? null}, ${sourceType})
     `;
 
     for (const [index, lane] of lanes.entries()) {
@@ -235,9 +238,6 @@ export async function POST(req: NextRequest) {
     }
   });
 
-  if (restricted) {
-    return NextResponse.json({ id: remixId, published: false, private: true, sourceType, message: notPublishableMessage(sourceType) });
-  }
   if (waiting.length) {
     await askToPublish(remixId, user.id, waiting);
     return NextResponse.json({ id: remixId, published: false, waitingFor: waiting, message: waitingMessage(waiting.map((w) => ({ ...w, status: "asked" as const }))) });

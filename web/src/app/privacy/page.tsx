@@ -31,7 +31,7 @@ export default async function PrivacyPage() {
         When you upload a song, a 12-second, mono, low-quality clip of it is sent through our server to an audio fingerprinting service (ACRCloud or
         AudD) to check whether it is a commercial release. The clip is used only for that check: we don&apos;t store it, and the service returns only
         whether it recognised a release (its title, artist, label and how sure it is). A song that matches a release, or that can&apos;t be checked,
-        stays private to you.
+        never earns and never appears next to ads.
       </p>
 
       <h2>Your account</h2>

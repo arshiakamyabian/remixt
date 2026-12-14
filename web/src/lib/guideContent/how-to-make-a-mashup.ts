@@ -48,7 +48,7 @@ export const howToMakeAMashup: Guide = {
     {
       heading: "Sharing your mashup",
       paragraphs: [
-        "A mashup of your own songs, or of songs released under CC BY or CC0, can be published on Remixt with credit to every song it uses. A mashup of commercial releases stays private: you can play it and download it for yourself. That's because publishing a mashup means distributing two copyrighted recordings, which needs permission from the owners of both. The guide on remixing legally covers the options.",
+        "A mashup of your own songs, or of songs released under CC BY or CC0, can be published on Remixt with credit to every song it uses. A mashup of commercial releases never shows ads or earns, and its rights holders can have it taken down. That's because publishing a mashup means distributing two copyrighted recordings, which needs permission from the owners of both. The guide on remixing legally covers the options.",
       ],
     },
     {

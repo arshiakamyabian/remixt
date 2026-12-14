@@ -9,12 +9,13 @@
 // - "unverified": everything from before these checks existed, and
 //   anything that couldn't be checked.
 //
-// Only "original" and "cc" music may be heard by the public. "commercial"
-// and "unverified" songs, and every remix that uses one, stay private to
-// their owner: playable and downloadable by them, never in a public list,
-// feed or page with ads. When the check can't run (no fingerprint key, the
-// service down, no proof sent), the answer is "commercial" — it never
-// fails open.
+// Any of them may be public. Only "original" and "cc" music earns: ads
+// load only on pages whose music is original or Creative Commons, only
+// those pages are offered to search engines (sitemap, no noindex), and
+// royalties are paid only on original music. Commercial and unverified
+// music can be shared, but never sits next to an ad. When the check can't
+// run (no fingerprint key, the service down, no proof sent), the answer is
+// "unverified" — never "original", so it never earns by mistake.
 
 export const SOURCE_TYPES = ["commercial", "unverified", "cc", "original"] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
@@ -40,8 +41,11 @@ export function mostRestrictive(types: readonly (SourceType | null | undefined)[
   return worst;
 }
 
-/** Whether music of this type may be public (lists, feeds, radio, live, pages with ads). */
-export function isPublishable(type: SourceType | null | undefined): boolean {
+/**
+ * Whether music of this type may sit next to ads and be offered to search
+ * engines: only original and Creative Commons music. (Anything may be public.)
+ */
+export function isAdSafe(type: SourceType | null | undefined): boolean {
   return type === "original" || type === "cc";
 }
 
@@ -59,46 +63,28 @@ export type FingerprintOutcome =
 
 /**
  * The source type of an uploaded song from its fingerprint check and the
- * uploader's rights statement. Only "no match" plus the statement makes it
- * "original"; anything else — a match, no answer, no statement — keeps it
- * "commercial", private.
+ * uploader's rights statement. A match is "commercial"; only "no match"
+ * plus the statement makes it "original"; anything else (no answer, no
+ * statement) is "unverified".
  */
 export function decideUploadSource(outcome: FingerprintOutcome | null, rightsAccepted: boolean): SourceType {
-  if (!outcome || outcome.result !== "none") return "commercial";
-  return rightsAccepted ? "original" : "commercial";
-}
-
-/** The visibility a new track gets: public only when its music may be, and its owner wants it public. */
-export function trackVisibility(type: SourceType, wantsPrivate: boolean): "public" | "private" {
-  return !wantsPrivate && isPublishable(type) ? "public" : "private";
+  if (outcome?.result === "match") return "commercial";
+  if (outcome?.result === "none" && rightsAccepted) return "original";
+  return "unverified";
 }
 
 /** Plain words for a source type, for owners and the admin. */
 export const SOURCE_LABEL: Record<SourceType, string> = {
-  commercial: "Commercial release — private to you",
-  unverified: "Not verified yet — private to you",
+  commercial: "Commercial release — no ads or royalties",
+  unverified: "Not verified — no ads or royalties",
   cc: "Creative Commons",
   original: "Original music",
 };
 
-/** Why a remix can't be published, for the person trying. */
-export function notPublishableMessage(type: SourceType): string {
-  return type === "commercial"
-    ? "This remix uses a commercial release, so it stays private to you — you can still play and download it. Only remixes of original or Creative Commons music can be public."
-    : "This remix uses a song that hasn't been verified yet, so it stays private to you. Only remixes of original or Creative Commons music can be public.";
-}
-
-/** Why a song can't be made public, for its uploader. */
-export function songNotPublishableMessage(type: SourceType): string {
-  return type === "commercial"
-    ? "This song matched a commercial release, so it stays private to you. Only original or Creative Commons music can be public."
-    : "This song hasn't been verified, so it stays private to you. Only original or Creative Commons music can be public.";
-}
-
-/** Copyright strikes that make a repeat infringer, whose account is closed (lib/takedown.ts). */
+/** Copyright strikes that make a repeat infringer, who can no longer upload or publish (lib/takedown.ts). */
 export const REPEAT_INFRINGER_STRIKES = 3;
 
-/** Whether this many strikes closes the account. */
+/** Whether this many strikes blocks uploading and publishing. */
 export function isRepeatInfringer(strikes: number): boolean {
   return strikes >= REPEAT_INFRINGER_STRIKES;
 }

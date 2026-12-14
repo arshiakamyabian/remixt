@@ -38,8 +38,8 @@ export default async function TermsPage() {
         <li>anything you tell us about it (title, artist, licence, ownership) is true.</li>
       </ul>
       <p>
-        Songs that a fingerprinting check matches to a commercial release, or that can&apos;t be checked, stay private to you: you may use them in
-        the Studio for your own practice, but they and remixes made from them can&apos;t be published. You are responsible for anything you upload,
+        Songs that a fingerprinting check matches to a commercial release, or that can&apos;t be checked, and remixes made from them, never show
+        ads and earn no royalties. If you make them public, you are responsible for having the right to. You are responsible for anything you upload,
         and you agree to cover {SITE_NAME}&apos;s costs from claims caused by music you had no right to upload.
       </p>
 
@@ -74,8 +74,8 @@ export default async function TermsPage() {
         </li>
         <li>
           Every upload removed for infringement is a strike against the account. An account that reaches {REPEAT_INFRINGER_STRIKES} strikes is a
-          repeat infringer: it is closed, its public remixes and songs are taken down, and earnings from infringing music are forfeited. We may close an account
-          sooner for a clear or deliberate infringement.
+          repeat infringer: it can no longer upload or publish, its public remixes and songs are taken down, and earnings from infringing music are
+          forfeited. We may do so sooner, or close the account, for a clear or deliberate infringement.
         </li>
         <li>If you believe your music was removed by mistake, write to us and we&apos;ll look at it again.</li>
       </ul>

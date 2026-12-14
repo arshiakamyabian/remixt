@@ -30,12 +30,11 @@ export default async function TakedownPage() {
       <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-muted">
         <li>
           Every uploaded song is checked against commercial releases by audio fingerprinting. A song that matches a release — or can&apos;t be
-          checked — stays private to the person who uploaded it: they can remix it for themselves, but it is never public, never in a feed and
-          never on a page with ads.
+          checked — is marked as such: it never appears on a page with ads, never earns royalties and isn&apos;t offered to search engines.
         </li>
         <li>
           Only original music (its uploader confirmed they own it or have the rights to let others remix and stream it) and Creative Commons
-          music licensed CC BY or CC0 can be public. Creative Commons songs are credited with their artist, license and source on every page that
+          music licensed CC BY or CC0 can show ads or earn. Creative Commons songs are credited with their artist, license and source on every page that
           plays them.
         </li>
         <li>
@@ -44,7 +43,7 @@ export default async function TakedownPage() {
         </li>
         <li>
           <strong className="text-foreground">Repeat infringers:</strong> each takedown is a strike against the account that uploaded it. After{" "}
-          {REPEAT_INFRINGER_STRIKES} strikes the account is closed: it can no longer sign in, and nothing it made stays public.
+          {REPEAT_INFRINGER_STRIKES} strikes the account can no longer upload or publish, and nothing it made stays public. It can still sign in and use what it already has.
         </li>
         <li>
           Think something was taken down by mistake? Email{" "}

@@ -3,9 +3,8 @@ import assert from "node:assert/strict";
 import {
   acceptedCcLicense,
   decideUploadSource,
-  isPublishable,
+  isAdSafe,
   mostRestrictive,
-  trackVisibility,
   type FingerprintOutcome,
 } from "../src/lib/sourceType";
 import { identifyClip, parseAcrcloud, parseAudd, readOutcome, signOutcome } from "../src/lib/fingerprint";
@@ -21,15 +20,15 @@ describe("an upload's source type", () => {
 
   test("no match is original only with the rights statement", () => {
     assert.equal(decideUploadSource({ result: "none" }, true), "original");
-    assert.equal(decideUploadSource({ result: "none" }, false), "commercial");
+    assert.equal(decideUploadSource({ result: "none" }, false), "unverified");
   });
 
-  test("no answer, or no check at all, is commercial — never fails open", () => {
-    assert.equal(decideUploadSource({ result: "unavailable", reason: "down" }, true), "commercial");
-    assert.equal(decideUploadSource(null, true), "commercial");
+  test("no answer, or no check at all, is unverified — never original, so it never earns by mistake", () => {
+    assert.equal(decideUploadSource({ result: "unavailable", reason: "down" }, true), "unverified");
+    assert.equal(decideUploadSource(null, true), "unverified");
   });
 
-  test("with no API key the fingerprint check says unavailable, and the song is commercial", async () => {
+  test("with no API key the fingerprint check says unavailable, and the song is unverified", async () => {
     const saved = { ...process.env };
     delete process.env.FINGERPRINT_API_KEY;
     delete process.env.FINGERPRINT_API_SECRET;
@@ -45,7 +44,7 @@ describe("an upload's source type", () => {
       });
       assert.equal(outcome.result, "unavailable");
       assert.equal(called, false, "no provider is asked without a key");
-      assert.equal(decideUploadSource(outcome, true), "commercial");
+      assert.equal(decideUploadSource(outcome, true), "unverified");
     } finally {
       console.warn = warn;
       Object.assign(process.env, saved);
@@ -111,19 +110,13 @@ describe("a remix inherits the most restrictive song", () => {
   });
 });
 
-describe("publishing rules", () => {
-  test("only original and cc can be public", () => {
-    assert.equal(isPublishable("original"), true);
-    assert.equal(isPublishable("cc"), true);
-    assert.equal(isPublishable("commercial"), false);
-    assert.equal(isPublishable("unverified"), false);
-    assert.equal(isPublishable(null), false);
-  });
-  test("a new song is public only when it may be and its owner wants it", () => {
-    assert.equal(trackVisibility("original", false), "public");
-    assert.equal(trackVisibility("original", true), "private");
-    assert.equal(trackVisibility("commercial", false), "private");
-    assert.equal(trackVisibility("unverified", false), "private");
+describe("ads and search listing", () => {
+  test("only original and cc music sits next to ads or is offered to search engines", () => {
+    assert.equal(isAdSafe("original"), true);
+    assert.equal(isAdSafe("cc"), true);
+    assert.equal(isAdSafe("commercial"), false);
+    assert.equal(isAdSafe("unverified"), false);
+    assert.equal(isAdSafe(null), false);
   });
 });
 

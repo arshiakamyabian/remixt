@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { uploadBlocked } from "@/lib/uploadBlocked";
 import { CcImportError, importCcSong, sha256, signCcNote } from "@/lib/ccImport";
 import { allow, TOO_MANY } from "@/lib/rateLimit";
 import { putObject, storageProblem, sweepOld } from "@/lib/storage";
@@ -19,6 +20,8 @@ const bodySchema = z.object({ url: z.string().trim().min(1).max(2000) });
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const blocked = await uploadBlocked(user.id);
+  if (blocked) return blocked;
   const problem = storageProblem();
   if (problem) return NextResponse.json({ error: problem }, { status: 503 });
   if (!(await allow(`cc-import:${user.id}`, 30, 3600))) return NextResponse.json(TOO_MANY, { status: 429 });

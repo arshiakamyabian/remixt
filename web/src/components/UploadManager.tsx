@@ -198,7 +198,7 @@ export default function UploadManager({ youtubeImport }: { youtubeImport: boolea
           I own this music or have the rights to let others remix and stream it.{" "}
           <span className="text-muted">
             Each song is checked against commercial releases using a 12-second clip (the song itself stays on your device). A song that
-            matches a release, or can&apos;t be checked, stays private to you — you can still remix and download it. Songs uploaded
+            matches a release, or can&apos;t be checked, can still be shared, but never earns or shows ads. Songs uploaded
             without the rights are removed —
           </span>{" "}
           <a href="/takedown" className="text-brand-strong hover:underline">

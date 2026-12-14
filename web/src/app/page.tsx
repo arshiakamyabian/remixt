@@ -76,14 +76,7 @@ export const metadata = pageMetadata({
 });
 
 /** The smallest count the numbers strip will show. */
-const MIN_STAT = 1000;
-
-/**
- * Members needed before the page shows live presence, the activity feed,
- * the podium and per-remix like and play counts. Small numbers make a young
- * site look empty, so they stay hidden until there's a real crowd.
- */
-const COMMUNITY_MIN = 500;
+const MIN_STAT = 10;
 
 const FAQ = [
   {
@@ -142,11 +135,12 @@ export default async function Home() {
              remixes.cover_key, remixes.play_count AS plays,
              (SELECT COUNT(*) FROM remix_likes l WHERE l.remix_id = remixes.id)::int AS likes
       FROM remixes JOIN users ON users.id = remixes.owner_id
+      -- This page shows ads, so only remixes of original or Creative Commons music (lib/adPages.ts).
       WHERE remixes.published AND remixes.source_type IN ('original', 'cc')
       ORDER BY remixes.created_at DESC
       LIMIT 6
     `,
-    rankedRemixes("trending", 6),
+    rankedRemixes("trending", 6, { adSafeOnly: true }),
     topArtists(3),
     listChallenges(),
     presenceSnapshot(),
@@ -156,7 +150,6 @@ export default async function Home() {
     liveDirectory().then((d) => d.live.slice(0, 4)).catch(() => []),
   ]);
   const stats = statsRows[0];
-  const community = stats.artists >= COMMUNITY_MIN;
   // Tiny numbers put people off more than no numbers, so each shows once it's worth showing off.
   const numbers = [
     { label: "Songs split", value: stats.tracks },
@@ -227,7 +220,7 @@ export default async function Home() {
         />
         <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-10">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            {community && <OnlineBadge initial={presence} />}
+            <OnlineBadge initial={presence} />
             <h1 className="mt-6 text-4xl font-black tracking-tight text-balance sm:text-6xl">
               Split any song.{" "}
               <br />
@@ -272,11 +265,9 @@ export default async function Home() {
                 </>
               )}
             </div>
-            {community && (
-              <div className="mt-6">
-                <OnlineAvatars initial={presence} />
-              </div>
-            )}
+            <div className="mt-6">
+              <OnlineAvatars initial={presence} />
+            </div>
           </div>
 
           <StudioMock />
@@ -340,8 +331,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {community && (
-        <>
       {/* Live -------------------------------------------------------------- */}
       <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
         <SectionHeading
@@ -353,8 +342,6 @@ export default async function Home() {
           <LivePanel initialPresence={presence} initialActivity={activity} />
         </div>
       </section>
-        </>
-      )}
 
       {/* How it works + video ------------------------------------------------ */}
       <section className="border-y border-border bg-surface/40">
@@ -557,7 +544,6 @@ export default async function Home() {
             </ol>
           </div>
 
-          {community && podium.length >= 3 && (
           <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="font-semibold">
@@ -569,7 +555,6 @@ export default async function Home() {
             </div>
             <Podium artists={podium} />
           </div>
-          )}
         </div>
 
         <div className="mt-6 rounded-2xl border border-border bg-surface p-5 sm:p-6">
@@ -655,11 +640,7 @@ export default async function Home() {
                   <div className="mt-1 flex items-center justify-between gap-2 text-sm text-muted">
                     <span className="truncate">by {remix.artist_name}</span>
                     <span className="shrink-0 text-xs tabular-nums">
-                      {community ? (
-                        <>
-                          <Heart /> {remix.likes} · <Play /> {remix.plays.toLocaleString("en-US")}
-                        </>
-                      ) : null}
+                      <Heart /> {remix.likes} · <Play /> {remix.plays.toLocaleString("en-US")}
                     </span>
                   </div>
                 </Link>

@@ -7,7 +7,6 @@ import { createSessionCookie, verifyPassword } from "@/lib/auth";
 import { CAPTCHA_FAILED, verifyCaptcha } from "@/lib/captcha";
 import { allow, clientKey, hit, hitsIn, TOO_MANY } from "@/lib/rateLimit";
 import { passwordProblem } from "@/lib/passwordRules";
-import { isBanned } from "@/lib/takedown";
 
 const schema = z.object({
   email: z.string().email(),
@@ -41,10 +40,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   }
 
-  // A repeat copyright infringer (lib/takedown.ts) can't sign in.
-  if (await isBanned(user.id)) {
-    return NextResponse.json({ error: "This account was closed for repeated copyright infringement. Write to us via the contact page if you think that's a mistake." }, { status: 403 });
-  }
   await createSessionCookie(user.id);
   trackServer("login", user.id);
   // Remembered so Admin can ask its owner to change a weak password (the password itself is never kept).

@@ -319,7 +319,7 @@ function UsersTab({ adminId, onChange }: { adminId: string; onChange: () => void
 
   async function ban(user: AdminUser) {
     const action = user.banned ? "unban" : "ban";
-    if (action === "ban" && !confirm(`Ban ${user.artist_name}? They're signed out, can't sign in, and everything of theirs is made private (nothing is deleted).`)) return;
+    if (action === "ban" && !confirm(`Ban ${user.artist_name} from uploading and publishing? They can still sign in, but everything of theirs is made private (nothing is deleted).`)) return;
     setBusy(user.id);
     setError(
       await send(`/api/admin/users/${user.id}`, {
@@ -355,7 +355,7 @@ function UsersTab({ adminId, onChange }: { adminId: string; onChange: () => void
               <p className="truncate text-xs text-muted">
                 {user.email} · joined {formatDate(user.created_at)} · {user.songs} songs · {user.remixes} remixes
                 {user.strikes > 0 ? ` · ${user.strikes} copyright strike${user.strikes === 1 ? "" : "s"}` : ""}
-                {user.banned ? " · banned" : ""}
+                {user.banned ? " · can't upload" : ""}
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
@@ -667,7 +667,7 @@ function ReportsTab({ onChange }: { onChange: () => void }) {
                     onClick={() => close(report, "takedown")}
                     disabled={busy === report.id}
                     className={dangerButton}
-                    title="Unpublish it (nothing deleted; every remix using a song goes private too) and give its uploader a strike — 3 strikes is a ban"
+                    title="Unpublish it (nothing deleted; every remix using a song comes down too) and give its uploader a strike — 3 strikes stops their uploads"
                   >
                     Take down
                   </button>

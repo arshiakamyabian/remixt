@@ -57,6 +57,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         FROM users JOIN remixes ON remixes.owner_id = users.id AND remixes.published AND remixes.source_type IN ('original', 'cc')
         WHERE users.banned_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.owner_id = users.id AND t.visibility = 'public' AND t.source_type NOT IN ('original', 'cc'))
+          AND NOT EXISTS (SELECT 1 FROM remixes r WHERE r.owner_id = users.id AND r.published AND r.source_type NOT IN ('original', 'cc'))
         GROUP BY users.id LIMIT 4000
       `,
     ]);

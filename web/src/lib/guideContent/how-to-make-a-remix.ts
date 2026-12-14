@@ -58,7 +58,7 @@ export const howToMakeARemix: Guide = {
       heading: "6. Export and share it the right way",
       paragraphs: [
         "Export the remix as a WAV if you'll master it or send it to someone else, and as an MP3 if it's ready to play. On Remixt, a remix of your own music or of Creative Commons songs (CC BY or CC0) can be published with its own page and player, credits to the songs it came from, and a place on Remixt radio.",
-        "A remix of a commercial release stays private: you can play it and download it, but it isn't listed or broadcast. That isn't a technical limit, it's copyright: publishing a remix of someone else's song needs permission from the people who own the song and the recording. The guide on remixing legally explains how to get it.",
+        "A remix of a commercial release is marked as one: it never shows ads, earns nothing and isn't offered to search engines, and its rights holders can have it taken down. That isn't a technical limit, it's copyright: publishing a remix of someone else's song needs permission from the people who own the song and the recording. The guide on remixing legally explains how to get it.",
       ],
     },
     {
@@ -72,7 +72,7 @@ export const howToMakeARemix: Guide = {
   faq: [
     {
       q: "Is it legal to remix a song?",
-      a: "Making a remix for practice and private listening is generally fine. Publishing or selling a remix of someone else's song needs permission from the rights holders. On Remixt, remixes of commercial releases stay private, and only remixes of original or Creative Commons music can be published.",
+      a: "Making a remix for practice and private listening is generally fine. Publishing or selling a remix of someone else's song needs permission from the rights holders. On Remixt, only remixes of original or Creative Commons music can show ads and earn; remixes of commercial releases earn nothing and can be taken down by their rights holders.",
     },
     {
       q: "How long does a remix take?",

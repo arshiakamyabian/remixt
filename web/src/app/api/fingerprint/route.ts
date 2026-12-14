@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     note,
     result: outcome.result,
-    // Shown to the uploader: what it matched, or that it couldn't check (so it stays private).
+    // Shown to the uploader: what it matched, or that it couldn't check (so it won't earn).
     match: outcome.result === "match" ? outcome.match : null,
   });
 }

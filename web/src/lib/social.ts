@@ -309,7 +309,12 @@ export type RankedRemix = {
  * Published remixes ranked two ways: "trending" by what others did with
  * them this week (a like counts 2, a comment 1), or "played" by all-time plays.
  */
-export async function rankedRemixes(by: "trending" | "played", limit = 10): Promise<RankedRemix[]> {
+export async function rankedRemixes(
+  by: "trending" | "played",
+  limit = 10,
+  /** Only original or Creative Commons music, for pages that show ads (lib/adPages.ts). */
+  { adSafeOnly = false }: { adSafeOnly?: boolean } = {}
+): Promise<RankedRemix[]> {
   await Promise.all([ensureSocialSchema(), ensureSourceTypes()]);
   const rows = await sql<RankedRemix[]>`
     SELECT * FROM (
@@ -322,7 +327,7 @@ export async function rankedRemixes(by: "trending" | "played", limit = 10): Prom
               + (SELECT COUNT(*) FROM remix_comments c WHERE c.remix_id = remixes.id
                      AND c.user_id <> remixes.owner_id AND c.created_at > now() - interval '7 days'))::int AS recent
       FROM remixes JOIN users ON users.id = remixes.owner_id
-      WHERE remixes.published AND remixes.source_type IN ('original', 'cc')
+      WHERE remixes.published ${adSafeOnly ? sql`AND remixes.source_type IN ('original', 'cc')` : sql``}
     ) ranked
     WHERE ${by === "trending" ? sql`recent > 0` : sql`plays > 0`}
     ORDER BY ${by === "trending" ? sql`recent DESC, likes DESC` : sql`plays DESC`}

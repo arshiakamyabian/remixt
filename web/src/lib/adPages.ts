@@ -1,4 +1,4 @@
-import { isPublishable, type SourceType } from "./sourceType";
+import { isAdSafe, type SourceType } from "./sourceType";
 
 // Where ads may appear — the AdSense script and every ad unit (a network's
 // or Remixt's own). Pure: the pages ask it, the tests hold it.
@@ -25,7 +25,7 @@ export function adsAllowedOnPath(path: string): boolean {
 
 /** A remix page shows ads only when it's public and all its music may be. */
 export function adsAllowedOnRemix(remix: { published: boolean; sourceType: SourceType | null | undefined }): boolean {
-  return remix.published && isPublishable(remix.sourceType);
+  return remix.published && isAdSafe(remix.sourceType);
 }
 
 /**
@@ -33,5 +33,5 @@ export function adsAllowedOnRemix(remix: { published: boolean; sourceType: Sourc
  * everything public on it is original or Creative Commons.
  */
 export function adsAllowedOnArtist(publicTypes: readonly (SourceType | null | undefined)[]): boolean {
-  return publicTypes.length > 0 && publicTypes.every((t) => isPublishable(t));
+  return publicTypes.length > 0 && publicTypes.every((t) => isAdSafe(t));
 }

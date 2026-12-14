@@ -1,5 +1,6 @@
 import sql from "./db";
 import { ensureSchema } from "./schema";
+import { ensureSourceTypes } from "./sourceTypeStore";
 
 // Who's on the site right now, and what's been happening — the live side
 // of the home page. Every open tab sends a heartbeat every
@@ -203,30 +204,32 @@ export type Activity = {
 
 /** The latest things that happened on the site, newest first. */
 export async function recentActivity(limit = 14): Promise<Activity[]> {
-  await Promise.all([ensureSchema(), ensurePresenceSchema()]);
+  await Promise.all([ensureSchema(), ensurePresenceSchema(), ensureSourceTypes()]);
   // Each source is cut to `limit` first, so this stays quick however big
   // the tables get. Only published remixes, and nothing done to your own.
+  // The feed is on the home page, which shows ads, so only original or
+  // Creative Commons music is named in it (lib/adPages.ts).
   // Sign-ups are capped at a few, so a burst of them can't crowd out the music.
   return sql<Activity[]>`
     SELECT * FROM (
       (SELECT 'remix' AS type, r.id AS id, r.created_at AS at, u.id AS actor_id, u.artist_name AS actor_name,
               u.avatar_color AS actor_color, r.id AS remix_id, r.title, NULL AS target_id, NULL AS target_name
        FROM remixes r JOIN users u ON u.id = r.owner_id
-       WHERE r.published ORDER BY r.created_at DESC LIMIT ${limit})
+       WHERE r.published AND r.source_type IN ('original', 'cc') ORDER BY r.created_at DESC LIMIT ${limit})
       UNION ALL
       (SELECT 'track', t.id, t.created_at, u.id, u.artist_name, u.avatar_color, NULL, t.title, NULL, NULL
        FROM tracks t JOIN users u ON u.id = t.owner_id
-       WHERE t.status = 'ready' AND t.visibility = 'public' ORDER BY t.created_at DESC LIMIT ${limit})
+       WHERE t.status = 'ready' AND t.visibility = 'public' AND t.source_type IN ('original', 'cc') ORDER BY t.created_at DESC LIMIT ${limit})
       UNION ALL
       (SELECT 'like', l.user_id || ':' || l.remix_id, l.created_at, u.id, u.artist_name, u.avatar_color, r.id, r.title, o.id, o.artist_name
        FROM remix_likes l JOIN users u ON u.id = l.user_id
        JOIN remixes r ON r.id = l.remix_id JOIN users o ON o.id = r.owner_id
-       WHERE r.published AND l.user_id <> r.owner_id ORDER BY l.created_at DESC LIMIT ${limit})
+       WHERE r.published AND r.source_type IN ('original', 'cc') AND l.user_id <> r.owner_id ORDER BY l.created_at DESC LIMIT ${limit})
       UNION ALL
       (SELECT 'comment', c.id, c.created_at, u.id, u.artist_name, u.avatar_color, r.id, r.title, o.id, o.artist_name
        FROM remix_comments c JOIN users u ON u.id = c.user_id
        JOIN remixes r ON r.id = c.remix_id JOIN users o ON o.id = r.owner_id
-       WHERE r.published AND c.user_id <> r.owner_id ORDER BY c.created_at DESC LIMIT ${limit})
+       WHERE r.published AND r.source_type IN ('original', 'cc') AND c.user_id <> r.owner_id ORDER BY c.created_at DESC LIMIT ${limit})
       UNION ALL
       (SELECT 'follow', f.follower_id || ':' || f.followee_id, f.created_at, u.id, u.artist_name, u.avatar_color, NULL, NULL, o.id, o.artist_name
        FROM follows f JOIN users u ON u.id = f.follower_id JOIN users o ON o.id = f.followee_id

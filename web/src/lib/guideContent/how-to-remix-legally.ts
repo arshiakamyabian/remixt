@@ -53,8 +53,8 @@ export const howToRemixLegally: Guide = {
     {
       heading: "How Remixt handles it",
       paragraphs: [
-        "Every song uploaded to Remixt is checked against a commercial music catalogue using an audio fingerprint of a short clip. Songs that match a commercial release, or that can't be checked, stay private: you can remix them, play the result and download it, but it can't be published, appear in public lists, or be played on Remixt radio. If there's no match, you confirm that you own the music or have the rights to let others remix and stream it, and the song is treated as original.",
-        "Creative Commons songs can be imported from ccMixter with their licence checked: only CC BY and CC0 are accepted, and the artist, licence and source are credited on every page that plays them. A remix takes the most restrictive status of the songs it uses, so one commercial song keeps the whole remix private. Rights holders can send a takedown request, and accounts that repeatedly upload music they have no right to use are closed.",
+        "Every song uploaded to Remixt is checked against a commercial music catalogue using an audio fingerprint of a short clip. Songs that match a commercial release, or that can't be checked, are marked as such: their pages and the remixes made from them never show ads, earn no royalties and aren't offered to search engines, and sharing them is the uploader's responsibility. If there's no match, you confirm that you own the music or have the rights to let others remix and stream it, and the song is treated as original.",
+        "Creative Commons songs can be imported from ccMixter with their licence checked: only CC BY and CC0 are accepted, and the artist, licence and source are credited on every page that plays them. A remix takes the most restrictive status of the songs it uses, so one commercial song means the whole remix earns nothing. Rights holders can send a takedown request, and accounts that repeatedly upload music they have no right to use lose the ability to upload and publish.",
       ],
     },
     {

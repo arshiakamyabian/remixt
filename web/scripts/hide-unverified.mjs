@@ -1,7 +1,8 @@
 // One-off: hides every public remix and song whose music isn't verified as
 // original or Creative Commons, until it's re-verified. Nothing is deleted:
-// each is marked hidden_for_review, and --undo makes those public again
-// (the database still keeps anything commercial private — migration 001).
+// each is marked hidden_for_review, and --undo makes those public again.
+// Optional: commercial and unverified music may be public (it never shows
+// ads or earns) — this is only for hiding it anyway.
 //
 //   node scripts/hide-unverified.mjs            # report what it would hide, change nothing
 //   node scripts/hide-unverified.mjs --apply    # hide them

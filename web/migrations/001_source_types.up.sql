@@ -1,13 +1,11 @@
--- 001 source types: where each song's music comes from, and the rule that
--- only "original" and "cc" music can be public (lib/sourceType.ts has the
--- same rules in TypeScript). Idempotent: the app also applies it on first
+-- 001 source types: where each song's music comes from (lib/sourceType.ts
+-- has the rules: only "original" and "cc" music shows ads or earns). Idempotent: the app also applies it on first
 -- use (lib/sourceTypeStore.ts), since hosted databases don't get this run
 -- on deploy. Undo with 001_source_types.down.sql
 -- (`node scripts/migrate.mjs 001_source_types down`).
 --
 -- Existing songs and remixes become "unverified". Nothing is hidden or
--- deleted here: scripts/hide-unverified.mjs hides existing public ones
--- (reversibly) as a separate, deliberate step.
+-- deleted.
 
 -- Songs -------------------------------------------------------------------------------------
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS source_type TEXT NOT NULL DEFAULT 'unverified';
@@ -85,29 +83,14 @@ CREATE TRIGGER remixt_track_source_type AFTER UPDATE OF source_type ON tracks
   FOR EACH ROW WHEN (OLD.source_type IS DISTINCT FROM NEW.source_type)
   EXECUTE FUNCTION remixt_track_type_changed();
 
--- The backstop: nothing commercial or unverified is ever made public, whatever
--- code writes it. It's kept private instead of failing the write.
-CREATE OR REPLACE FUNCTION remixt_keep_remix_private() RETURNS trigger AS $$
-BEGIN
-  IF NEW.published AND NEW.source_type NOT IN ('original', 'cc') THEN
-    NEW.published := false;
-  END IF;
-  RETURN NEW;
-END $$ LANGUAGE plpgsql;
+-- Any song or remix may be public: the source type decides only ads, search
+-- listing and royalties (lib/sourceType.ts). An earlier version of this file
+-- kept commercial and unverified music private with these triggers; they're
+-- removed wherever they were installed.
 DROP TRIGGER IF EXISTS remixt_remix_publishable ON remixes;
-CREATE TRIGGER remixt_remix_publishable BEFORE INSERT OR UPDATE OF published, source_type ON remixes
-  FOR EACH ROW EXECUTE FUNCTION remixt_keep_remix_private();
-
-CREATE OR REPLACE FUNCTION remixt_keep_track_private() RETURNS trigger AS $$
-BEGIN
-  IF NEW.visibility = 'public' AND NEW.source_type NOT IN ('original', 'cc') THEN
-    NEW.visibility := 'private';
-  END IF;
-  RETURN NEW;
-END $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS remixt_track_publishable ON tracks;
-CREATE TRIGGER remixt_track_publishable BEFORE INSERT OR UPDATE OF visibility, source_type ON tracks
-  FOR EACH ROW EXECUTE FUNCTION remixt_keep_track_private();
+DROP FUNCTION IF EXISTS remixt_keep_remix_private();
+DROP FUNCTION IF EXISTS remixt_keep_track_private();
 
 CREATE INDEX IF NOT EXISTS idx_tracks_source_type ON tracks(source_type);
 CREATE INDEX IF NOT EXISTS idx_remixes_source_type ON remixes(source_type);

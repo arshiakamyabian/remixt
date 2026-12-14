@@ -60,7 +60,7 @@ const SHARED_FAQ: ToolFaq[] = [
   },
   {
     q: "Which songs can I use?",
-    a: "Any song for your own private practice: commercial releases stay private to you. Only your own music, or Creative Commons songs under CC BY or CC0, can be published, and rights holders can ask for anything shared on Remixt to be taken down.",
+    a: "Any song for your own practice. Only your own music, or Creative Commons songs under CC BY or CC0, can earn from ads; anything using a commercial release earns nothing, and rights holders can ask for anything shared on Remixt to be taken down.",
   },
 ];
 
@@ -437,7 +437,7 @@ export const TOOL_PAGES_BASE: ToolPage[] = [
       {
         heading: "Publish it",
         paragraphs: [
-          "A mashup of your own songs or Creative Commons songs can be published: it gets its own page with a player, cover art and credits to the songs it came from, and can be shared, embedded, entered in challenges and played on Remixt radio. Mashups of commercial releases stay private, for you to play and download.",
+          "A mashup of your own songs or Creative Commons songs can be published: it gets its own page with a player, cover art and credits to the songs it came from, and can be shared, embedded, entered in challenges and played on Remixt radio. Mashups of commercial releases never show ads and earn nothing.",
         ],
       },
     ],
@@ -502,7 +502,7 @@ export const TOOL_PAGES_BASE: ToolPage[] = [
       },
       {
         q: "Can I earn from my remix?",
-        a: "Published remixes of original or Creative Commons music can show ads, and you're paid a share. The artists of original songs you used are paid theirs too; remixes of commercial releases stay private and earn nothing.",
+        a: "Published remixes of original or Creative Commons music can show ads, and you're paid a share. The artists of original songs you used are paid theirs too; remixes of commercial releases show no ads and earn nothing.",
       },
       ...SHARED_FAQ,
     ],

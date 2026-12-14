@@ -12,6 +12,7 @@ import RemixCredits from "@/components/RemixCredits";
 import CcAttribution from "@/components/CcAttribution";
 import { ccCreditsOfRemix, remixSourceType } from "@/lib/sourceTypeStore";
 import { adsAllowedOnRemix } from "@/lib/adPages";
+import { isAdSafe } from "@/lib/sourceType";
 import AdsenseScript from "@/components/ads/AdsenseScript";
 import RemixCover from "@/components/RemixCover";
 import AdCard from "@/components/ads/AdCard";
@@ -51,6 +52,8 @@ export async function generateMetadata({
   const remix = await getRemixCard(id);
   // Private (or missing): nothing to show a search engine.
   if (!remix?.published) return { title: "Remix", robots: { index: false } };
+  // Commercial or unverified music may be public, but isn't offered to search engines (lib/sourceType.ts).
+  const adSafe = isAdSafe(await remixSourceType(id).catch(() => null));
   const description = remixDescription(remix.title, remix.artist_name, remix.source_titles);
   return pageMetadata({
     title: `${remix.title} — remix by ${remix.artist_name}`,
@@ -60,6 +63,7 @@ export async function generateMetadata({
     // The card this route draws (opengraph-image.tsx), named outright:
     // setting openGraph here would otherwise drop it.
     image: { url: shareImageUrl(id, remix.cover_key), width: 1200, height: 630, alt: `${remix.title} — remix by ${remix.artist_name}` },
+    noindex: !adSafe,
   });
 }
 

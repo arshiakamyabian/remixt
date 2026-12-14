@@ -13,7 +13,7 @@ try {
     await sql`INSERT INTO stems (id,track_id,kind,file_url) VALUES (${id+"-s"},${id},'vocals','x')`;
   }
   const vis = Object.fromEntries((await sql`SELECT id,visibility FROM tracks WHERE owner_id=${u}`).map(r=>[r.id,r.visibility]));
-  ok(vis["trig-com"]==="private","commercial track forced private on insert");
+  ok(vis["trig-com"]==="public","a commercial track can be public (it just never earns)");
   ok(vis["trig-orig"]==="public" && vis["trig-cc"]==="public","original and cc tracks stay public");
   const lane=(rid,stem,i)=>sql`INSERT INTO remix_lanes (id,remix_id,stem_id,lane_order) VALUES (${rid+i},${rid},${stem},${i})`;
   await sql`INSERT INTO remixes (id,owner_id,title,published,source_type) VALUES ('trig-r1',${u},'r1',false,'original')`;
@@ -22,26 +22,25 @@ try {
   await sql`UPDATE remixes SET published=true WHERE id='trig-r1'`;
   [r]=await sql`SELECT published FROM remixes WHERE id='trig-r1'`; ok(r.published,"cc remix can be published");
   await lane("trig-r1","trig-com-s",2);
-  [r]=await sql`SELECT source_type,published FROM remixes WHERE id='trig-r1'`; ok(r.source_type==="commercial"&&!r.published,"adding a commercial lane makes it commercial and private");
+  [r]=await sql`SELECT source_type,published FROM remixes WHERE id='trig-r1'`; ok(r.source_type==="commercial"&&r.published,"adding a commercial lane makes it commercial (still public)");
   await sql`DELETE FROM remix_lanes WHERE id='trig-r12'`;
   [r]=await sql`SELECT source_type FROM remixes WHERE id='trig-r1'`; ok(r.source_type==="cc","removing it goes back to cc");
   await sql`UPDATE remixes SET published=true WHERE id='trig-r1'`;
   await sql`UPDATE tracks SET source_type='commercial' WHERE id='trig-orig'`;
-  [r]=await sql`SELECT source_type,published FROM remixes WHERE id='trig-r1'`; ok(r.source_type==="commercial"&&!r.published,"a song taken down (made commercial) unpublishes remixes using it");
+  [r]=await sql`SELECT source_type,published FROM remixes WHERE id='trig-r1'`; ok(r.source_type==="commercial","a song made commercial makes remixes using it commercial");
   await sql`INSERT INTO remixes (id,owner_id,title,published) VALUES ('trig-r2',${u},'r2',true)`;
-  [r]=await sql`SELECT published FROM remixes WHERE id='trig-r2'`; ok(!r.published,"an empty/unverified remix can't be inserted as published");
+  [r]=await sql`SELECT published FROM remixes WHERE id='trig-r2'`; ok(r.published,"an unverified remix can be published (it just never earns)");
   // Takedowns (lib/takedown.ts does the same): a strike each, a ban at three, nothing deleted.
-  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS sessions_valid_from TIMESTAMPTZ`;
   for (let n = 1; n <= 3; n++) {
     await sql`UPDATE tracks SET source_type = 'commercial', visibility = 'private', taken_down_at = now() WHERE id = 'trig-cc'`;
     const [s] = await sql`UPDATE users SET copyright_strikes = copyright_strikes + 1 WHERE id = ${u} RETURNING copyright_strikes`;
     if (s.copyright_strikes >= 3) {
-      await sql`UPDATE users SET banned_at = now(), sessions_valid_from = '9999-01-01' WHERE id = ${u}`;
+      await sql`UPDATE users SET banned_at = now() WHERE id = ${u}`;
       await sql`UPDATE tracks SET visibility = 'private' WHERE owner_id = ${u} AND visibility = 'public'`;
     }
   }
   const [after] = await sql`SELECT copyright_strikes, banned_at IS NOT NULL AS banned FROM users WHERE id = ${u}`;
-  ok(after.copyright_strikes === 3 && after.banned, "three takedowns ban the uploader");
+  ok(after.copyright_strikes === 3 && after.banned, "three takedowns stop the uploader's uploads");
   const [kept] = await sql`SELECT COUNT(*)::int AS n FROM tracks WHERE owner_id = ${u}`;
   ok(kept.n === 3, "taken-down songs are kept, not deleted");
   const [pub] = await sql`SELECT COUNT(*)::int AS n FROM tracks WHERE owner_id = ${u} AND visibility = 'public'`;

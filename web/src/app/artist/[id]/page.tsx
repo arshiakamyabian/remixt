@@ -33,9 +33,12 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const [artist] = await sql<{ artist_name: string; bio: string; published: number }[]>`
+  await ensureSourceTypes();
+  const [artist] = await sql<{ artist_name: string; bio: string; published: number; not_ad_safe: number }[]>`
     SELECT artist_name, bio,
-           (SELECT COUNT(*) FROM remixes WHERE owner_id = users.id AND published)::int AS published
+           (SELECT COUNT(*) FROM remixes WHERE owner_id = users.id AND published)::int AS published,
+           ((SELECT COUNT(*) FROM remixes WHERE owner_id = users.id AND published AND source_type NOT IN ('original', 'cc'))
+            + (SELECT COUNT(*) FROM tracks WHERE owner_id = users.id AND visibility = 'public' AND source_type NOT IN ('original', 'cc')))::int AS not_ad_safe
     FROM users WHERE id = ${id}
   `;
   if (!artist) return { title: "Artist not found" };
@@ -47,8 +50,9 @@ export async function generateMetadata({
     description,
     path: `/artist/${id}`,
     type: "profile",
-    // A profile with nothing published is a thin page; keep it out of search.
-    noindex: artist.published === 0,
+    // A profile with nothing published is a thin page, and one with commercial or
+    // unverified music isn't offered to search engines (lib/sourceType.ts).
+    noindex: artist.published === 0 || artist.not_ad_safe > 0,
   });
 }
 
