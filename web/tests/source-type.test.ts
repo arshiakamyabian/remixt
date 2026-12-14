@@ -148,3 +148,46 @@ describe("Creative Commons licenses", () => {
     }
   });
 });
+
+describe("ccMixter import", () => {
+  test("only song page links are read", async () => {
+    const { ccMixterId } = await import("../src/lib/ccImport");
+    assert.equal(ccMixterId("https://ccmixter.org/files/JeffSpeed68/71569"), "71569");
+    assert.equal(ccMixterId("http://www.ccmixter.org/files/a/12/"), "12");
+    assert.equal(ccMixterId("https://ccmixter.org/people/JeffSpeed68"), null);
+    assert.equal(ccMixterId("https://evil.example/files/a/1"), null);
+  });
+
+  test("a CC BY upload is read with its credit; NC and missing MP3 are refused", async () => {
+    const { readCcMixter, CcImportError } = await import("../src/lib/ccImport");
+    const base = {
+      upload_name: "3 Kings",
+      user_name: "JeffSpeed68",
+      license_url: "http://creativecommons.org/licenses/by/3.0/",
+      file_page_url: "https://ccmixter.org/files/JeffSpeed68/71569",
+      files: [{ download_url: "https://ccmixter.org/content/x.mp3", file_format_info: { "format-name": "audio-mp3-mp3" }, file_rawsize: 3_000_000 }],
+    };
+    const { song } = readCcMixter(base);
+    assert.deepEqual(song, {
+      title: "3 Kings",
+      artist: "JeffSpeed68",
+      license: "CC BY 3.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/3.0/",
+      sourceUrl: "https://ccmixter.org/files/JeffSpeed68/71569",
+    });
+    assert.throws(() => readCcMixter({ ...base, license_url: "http://creativecommons.org/licenses/by-nc/3.0/" }), CcImportError);
+    assert.throws(() => readCcMixter({ ...base, files: [] }), CcImportError);
+    assert.throws(() => readCcMixter(undefined), CcImportError);
+  });
+
+  test("the license note only vouches for its own person and file", async () => {
+    const { signCcNote, readCcNote } = await import("../src/lib/ccImport");
+    const song = { title: "T", artist: "A", license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/", sourceUrl: "https://ccmixter.org/files/a/1" };
+    const hash = "c".repeat(64);
+    const note = await signCcNote("u1", hash, song);
+    assert.deepEqual(await readCcNote(note, "u1", hash), song);
+    assert.equal(await readCcNote(note, "u2", hash), null);
+    assert.equal(await readCcNote(note, "u1", "d".repeat(64)), null);
+    assert.equal(await readCcNote(note, "u1", null), null);
+  });
+});

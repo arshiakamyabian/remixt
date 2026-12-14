@@ -9,6 +9,8 @@ import RemixStatsBar from "@/components/RemixStatsBar";
 import RemixComments from "@/components/RemixComments";
 import ReportButton from "@/components/ReportButton";
 import RemixCredits from "@/components/RemixCredits";
+import CcAttribution from "@/components/CcAttribution";
+import { ccCreditsOfRemix } from "@/lib/sourceTypeStore";
 import RemixCover from "@/components/RemixCover";
 import AdCard from "@/components/ads/AdCard";
 import PrerollGate from "@/components/ads/PrerollGate";
@@ -83,7 +85,7 @@ export default async function RemixDetailPage({
   if (!remix.published && !isOwner && !asked && !isAdmin(user)) notFound();
   const consent = isOwner && !remix.published ? await consentsForMaker(remix.id, remix.owner_id).catch(() => null) : null;
   const waitingText = consent?.requested && consent.waiting.length ? waitingMessage(consent.waiting.map((w) => ({ ...w, status: w.status === "declined" ? "declined" as const : "asked" as const }))) : null;
-  const [stats, comments, artistProgress, credits, ads, parties] = await Promise.all([
+  const [stats, comments, artistProgress, credits, ads, parties, ccCredits] = await Promise.all([
     getRemixStats(remix.id, user?.id ?? null),
     getComments(remix.id),
     getArtistProgress(remix.artist_id),
@@ -91,6 +93,7 @@ export default async function RemixDetailPage({
     // Ads never break the page: on any trouble, as if they were off.
     remixAds(remix.id).catch(() => null),
     remixParties(remix.id).catch(() => null),
+    ccCreditsOfRemix(remix.id).catch(() => []),
   ]);
   const shares = parties ? await namesFor(remixShares(parties)).catch(() => []) : [];
 
@@ -155,6 +158,7 @@ export default async function RemixDetailPage({
       </div>
 
       <RemixCredits credits={credits} remixId={remix.id} />
+      <CcAttribution credits={ccCredits} />
       <div className="mt-2 flex justify-end">
         <WrongInfoButton kind="remix" id={remix.id} title={remix.title} />
       </div>

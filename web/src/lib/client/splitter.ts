@@ -649,7 +649,8 @@ export async function uploadSong(
   signal?.throwIfAborted();
   // Is it a commercial release? A 12-second clip is checked (the song stays here); the
   // signed answer goes with the song, and a song that matched — or couldn't be checked — stays private.
-  const checked = await checkClip(clip, sourceHash, signal);
+  const ccNote = ccNotes.get(file);
+  const checked = ccNote ? null : await checkClip(clip, sourceHash, signal);
   signal?.throwIfAborted();
 
   // Sent again if it doesn't arrive: a second, unfinished copy of the
@@ -665,7 +666,8 @@ export async function uploadSong(
         ...splitTrackPayload(file, result, duration, tags, analysis),
         ...(sourceHash ? { sourceHash } : {}),
         ...(keepPrivate ? { private: true } : {}),
-        ...(checked.note ? { fingerprintNote: checked.note } : {}),
+        ...(checked?.note ? { fingerprintNote: checked.note } : {}),
+        ...(ccNote ? { ccNote } : {}),
         // The upload form doesn't start without the box ticked.
         rightsConfirmed: true,
       }),
@@ -727,6 +729,12 @@ export function dropUnfinished(trackId: string) {
  * read those sites — and parks it briefly; it's deleted as soon as it's
  * here.
  */
+/** Creative Commons songs from ccMixter: the signed license note to hand in with the song (see /api/cc-import). */
+export const ccNotes = new WeakMap<File, string>();
+
+/** A ccMixter song page link: imported as Creative Commons (CC BY or CC0 only), credited wherever it plays. */
+export const isCcMixterLink = (link: string) => /^https?:\/\/(www\.)?ccmixter\.org\/files\//i.test(link.trim());
+
 /** Songs fetchSongFromLink found by searching for the song a link named, rather than at the link itself. */
 export const foundBySearch = new WeakSet<File>();
 
@@ -741,7 +749,7 @@ export async function fetchSongFromLink(
   onStage({ stage: "fetching-link" });
   let res: Response;
   try {
-    res = await fetch("/api/import", {
+    res = await fetch(isCcMixterLink(link) ? "/api/cc-import" : "/api/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: link }),
@@ -768,6 +776,7 @@ export async function fetchSongFromLink(
     const file = new File([bytes], `${data.title}.${ext}`);
     // Looked up by name (a streaming service's link, or YouTube's): say so.
     if (data.foundBySearch) foundBySearch.add(file);
+    if (typeof data.ccNote === "string") ccNotes.set(file, data.ccNote);
     // The song's page had a picture (and the file none of its own): the track's cover.
     if (typeof data.coverId === "string") linkCovers.set(file, data.coverId);
     return file;

@@ -9,6 +9,7 @@ import { coverUrl } from "./cover";
 import { loudnessGain, quietTail, resolveStyle, transitionSeconds, TRANSITIONS, type TransitionChoice, type TransitionStyle } from "./radioTransitions";
 import { isAdmin } from "./admin";
 import type { User } from "./auth";
+import { ensureSourceTypes } from "./sourceTypeStore";
 import {
   itemKey,
   NEXT_LEAD_SECONDS,
@@ -323,13 +324,17 @@ export function remixLength(lanes: { offset_seconds: number | null; tempo_ratio:
 /** Public library songs (split, with a vocal), newest first. */
 async function songItems({ ids, search, limit = 200 }: { ids?: string[]; search?: string; limit?: number } = {}): Promise<RadioItem[]> {
   const like = search ? `%${search.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
+  await ensureSourceTypes();
   const rows = await sql<{ id: string; title: string; artist: string; duration: number; stem_id: string; bpm: number | null; music_key: string | null; measured_bpm: number | null }[]>`
-    SELECT tracks.id, tracks.title, users.artist_name AS artist, tracks.duration, tracks.bpm, stems.id AS stem_id, tracks.music_key,
+    SELECT tracks.id, tracks.title,
+           -- Creative Commons songs credit their artist and license (lib/sourceType.ts).
+           CASE WHEN tracks.source_type = 'cc' THEN tracks.cc_artist || ' · ' || tracks.cc_license ELSE users.artist_name END AS artist,
+           tracks.duration, tracks.bpm, stems.id AS stem_id, tracks.music_key,
            (tracks.analysis_json->>'bpm')::float AS measured_bpm
     FROM tracks
     JOIN users ON users.id = tracks.owner_id
     JOIN stems ON stems.track_id = tracks.id AND stems.kind = 'vocals'
-    WHERE tracks.status = 'ready' AND tracks.visibility = 'public' AND tracks.duration >= ${MIN_SECONDS}
+    WHERE tracks.status = 'ready' AND tracks.visibility = 'public' AND tracks.source_type IN ('original', 'cc') AND tracks.duration >= ${MIN_SECONDS}
       ${ids ? sql`AND tracks.id IN ${sql(ids.length ? ids : [""])}` : sql``}
       ${like ? sql`AND (tracks.title ILIKE ${like} OR users.artist_name ILIKE ${like})` : sql``}
     ORDER BY tracks.created_at DESC
@@ -419,7 +424,8 @@ export async function findItem(kind: RadioKind, id: string): Promise<RadioItem |
  */
 export async function playPayload(kind: RadioKind, id: string) {
   if (kind === "remix") {
-    const remix = (await sql`SELECT id, title, published, project_json FROM remixes WHERE id = ${id} AND published`)[0];
+    await ensureSourceTypes();
+    const remix = (await sql`SELECT id, title, published, project_json FROM remixes WHERE id = ${id} AND published AND source_type IN ('original', 'cc')`)[0];
     if (!remix) return null;
     const lanes = await sql`
       SELECT remix_lanes.*, stems.kind, stems.peaks_json,
@@ -434,12 +440,14 @@ export async function playPayload(kind: RadioKind, id: string) {
     `;
     return { remix, lanes };
   }
+  await ensureSourceTypes();
   const stems = await sql<{ stem_id: string; kind: string; peaks_json: string; track_title: string; track_duration: number; track_bpm: number | null; stem_artist_name: string; loudness_db: number | null }[]>`
     SELECT stems.id AS stem_id, stems.kind, stems.peaks_json, tracks.title AS track_title, tracks.duration AS track_duration,
-           tracks.bpm AS track_bpm, users.artist_name AS stem_artist_name,
+           tracks.bpm AS track_bpm,
+           CASE WHEN tracks.source_type = 'cc' THEN tracks.cc_artist || ' · ' || tracks.cc_license ELSE users.artist_name END AS stem_artist_name,
            (tracks.analysis_json->>'loudnessDb')::float AS loudness_db
     FROM stems JOIN tracks ON tracks.id = stems.track_id JOIN users ON users.id = tracks.owner_id
-    WHERE tracks.id = ${id} AND tracks.status = 'ready' AND tracks.visibility = 'public'
+    WHERE tracks.id = ${id} AND tracks.status = 'ready' AND tracks.visibility = 'public' AND tracks.source_type IN ('original', 'cc')
   `;
   if (!stems.length) return null;
   // The vocal with the whole beat; parts (drums, bass, melody) only when there's no whole beat.

@@ -306,7 +306,7 @@ export default function UploadManager({ youtubeImport }: { youtubeImport: boolea
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="go"
-          placeholder="…or paste links (YouTube, SoundCloud, Spotify…)"
+          placeholder="…or paste links (ccMixter for Creative Commons, YouTube, SoundCloud…)"
           value={link}
           onChange={(e) => setLink(e.target.value)}
           className="input min-w-0 flex-1"

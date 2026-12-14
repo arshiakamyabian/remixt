@@ -7,6 +7,7 @@ import { normaliseTags } from "./tags";
 import { STEM_KINDS, type StemKind } from "./stemKinds";
 import { parseTrackAnalysis } from "./trackAnalysis";
 import { readOutcome } from "./fingerprint";
+import { readCcNote, type CcSong } from "./ccImport";
 import { decideUploadSource, trackVisibility, type FingerprintMatch, type SourceType } from "./sourceType";
 import { ensureSourceTypes, stemSourceType } from "./sourceTypeStore";
 
@@ -44,6 +45,8 @@ export const splitTrackSchema = z.object({
   analysis: z.unknown().optional(),
   /** The signed answer of /api/fingerprint for this song (lib/fingerprint). Without it, the song is treated as commercial. */
   fingerprintNote: z.string().max(4000).optional(),
+  /** The signed license note of a Creative Commons import (/api/cc-import): the song is saved as "cc", credited. */
+  ccNote: z.string().max(4000).optional(),
   /** A stem from the library split again in the Studio: the new song is what that one was. */
   fromStemId: z.string().max(100).optional(),
   /** "I own this music or have the rights to let others remix and stream it." */
@@ -59,7 +62,14 @@ export type SplitTrack = z.infer<typeof splitTrackSchema>;
  * statement make it — "commercial" (private) unless no release matched and
  * they confirmed they own it.
  */
-export async function sourceOfUpload(ownerId: string, data: Pick<SplitTrack, "recording" | "fromStemId" | "fingerprintNote" | "sourceHash" | "rightsConfirmed">): Promise<{ type: SourceType; match: FingerprintMatch | null; checked: boolean }> {
+export async function sourceOfUpload(
+  ownerId: string,
+  data: Pick<SplitTrack, "recording" | "fromStemId" | "fingerprintNote" | "ccNote" | "sourceHash" | "rightsConfirmed">
+): Promise<{ type: SourceType; match: FingerprintMatch | null; checked: boolean; cc?: CcSong }> {
+  if (data.ccNote) {
+    const cc = await readCcNote(data.ccNote, ownerId, data.sourceHash);
+    if (cc) return { type: "cc", match: null, checked: false, cc };
+  }
   if (data.recording) return { type: data.rightsConfirmed ? "original" : "commercial", match: null, checked: false };
   if (data.fromStemId) return { type: await stemSourceType(data.fromStemId), match: null, checked: false };
   const outcome = data.sourceHash ? await readOutcome(data.fingerprintNote, { userId: ownerId, songHash: data.sourceHash }) : null;
@@ -104,12 +114,15 @@ export async function createTrackForUpload(
     await tx`
       INSERT INTO tracks (id, owner_id, title, original_filename, status, duration, bpm, original_url,
                           tags, rights_confirmed_at, rights_confirmed_by, visibility, source_hash, analysis_json, music_key,
-                          source_type, fingerprint_match, fingerprint_checked_at)
+                          source_type, fingerprint_match, fingerprint_checked_at,
+                          cc_license, cc_license_url, cc_artist, cc_source_url, song_artist)
       VALUES (${trackId}, ${ownerId}, ${data.title}, ${data.filename}, 'processing', ${data.duration}, ${data.bpm}, '',
               ${tags}, ${data.rightsConfirmed ? new Date() : null}, ${data.rightsConfirmed ? ownerId : null},
               ${trackVisibility(source.type, data.recording || data.private)}, ${data.sourceHash ?? null},
               ${analysis ? tx.json(analysis) : null}, ${analysis?.key ?? null},
-              ${source.type}, ${source.match ? tx.json(source.match) : null}, ${source.checked ? new Date() : null})
+              ${source.type}, ${source.match ? tx.json(source.match) : null}, ${source.checked ? new Date() : null},
+              ${source.cc?.license ?? null}, ${source.cc?.licenseUrl ?? null}, ${source.cc?.artist ?? null}, ${source.cc?.sourceUrl ?? null},
+              ${source.cc?.artist ?? null})
     `;
     for (const kind of kinds) {
       await tx`
